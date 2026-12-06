@@ -1,0 +1,16 @@
+// Cloudflare Worker serving the static build (no server code, hence no `main`).
+// Build with `pnpm build`, then deploy with `npx wrangler deploy`.
+{
+  "name": "hafeed-tech",
+  "compatibility_date": "2026-12-07",
+  "assets": {
+    "directory": "./dist/client",
+    // Unknown URLs get dist/client/404.html with a 404 status.
+    "not_found_handling": "404-page",
+    // /writing is served from writing/index.html, as on the other hosts.
+    "html_handling": "auto-trailing-slash",
+  },
+  // The zone is on this Cloudflare account: DNS record and certificate are
+  // created on deploy. Redirect www to the apex with a dashboard rule.
+  "routes": [{ "pattern": "hafeed.tech", "custom_domain": true }],
+}
