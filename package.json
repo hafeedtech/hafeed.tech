@@ -2,6 +2,7 @@
   "name": "hafeed-tech",
   "version": "0.1.0",
   "type": "module",
+  "packageManager": "pnpm@12.18.0",
   "scripts": {
     "dev": "vite",
     "build": "vite build && node scripts/build-static-files.mjs",
@@ -29,6 +30,7 @@
     "tailwindcss": "^4.3.3",
     "typescript": "^7.0.2",
     "vite": "^8.3.1",
-    "vitest": "^5.0.2"
+    "vitest": "^5.0.2",
+    "wrangler": "^4.171.0"
   }
 }

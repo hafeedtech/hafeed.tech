@@ -1,6 +1,7 @@
 // Cloudflare Worker serving the static build (no server code, hence no `main`).
 // Build with `pnpm build`, then deploy with `npx wrangler deploy`.
 {
+  "$schema": "node_modules/wrangler/config-schema.json",
   "name": "hafeed-tech",
   "compatibility_date": "2026-12-07",
   "assets": {
