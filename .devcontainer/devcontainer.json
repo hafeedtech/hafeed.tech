@@ -1,0 +1,13 @@
+// Optional. The project also runs straight from a clone on the host, with
+// Node, pnpm and committed installed there.
+{
+  "build": { "dockerfile": "Dockerfile" },
+  "remoteUser": "node",
+  // The container gets its own node_modules (Linux binaries) in a volume, so
+  // it never clashes with the node_modules installed on the host.
+  "mounts": [
+    "source=node_modules-${devcontainerId},target=${containerWorkspaceFolder}/node_modules,type=volume"
+  ],
+  "postCreateCommand": "sudo chown node:node node_modules && pnpm install --frozen-lockfile",
+  "forwardPorts": [5173, 4173]
+}

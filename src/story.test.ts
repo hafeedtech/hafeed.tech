@@ -1,0 +1,1234 @@
+import { Array, Effect, Option } from 'effect'
+import { Command, Component, Router } from 'effect/ui'
+import { HtmlCommand } from 'effect/ui/html'
+import { Story } from 'effect/ui/testing'
+
+import { describe, expect, it, test } from '@effect/vitest'
+
+import { parseArticle } from './articleMarkdown'
+import {
+  articleMeta,
+  articleReadingMinutes,
+  formatDate,
+  remainingLabel,
+} from './articles'
+import {
+  ARTICLES,
+  CLIENTS,
+  IDENTITY,
+  NAME_CARD,
+  ROLES,
+  SECTIONS,
+  TECHNOLOGIES,
+  displayDomain,
+  localize,
+} from './content'
+import {
+  COLUMN_SIZES,
+  FLOW_COLUMN_SIZES,
+  LAST_COLUMN,
+  canMove,
+  isInFlow,
+  linearIndex,
+  move,
+} from './grid'
+import {
+  App,
+  ApplyTheme,
+  FocusActivePanel,
+  FocusMainContent,
+  MeasureReadingProgress,
+  Message,
+  type Model,
+  RemoveUrlHash,
+  RestoreLogoFocus,
+  SaveLanguage,
+  SaveThemePreference,
+  ScrollActivePanel,
+  ScrollCarousel,
+  ScrollTerminalToEnd,
+  WaitForWheelCooldown,
+  initialModel,
+} from './main'
+import {
+  llmsTxt,
+  markdownFiles,
+  markdownPathForUrl,
+  pageMarkdown,
+} from './markdown'
+import { isTerminalToggleKey } from './pageInput'
+import { photoFor } from './photos'
+import {
+  ALL_PATHS,
+  AppRoute,
+  legacyHashToPosition,
+  positionToPath,
+  urlToPosition,
+  urlToRoute,
+} from './route'
+import {
+  jsonLdScript,
+  pageDescription,
+  pageHead,
+  positionForUrl,
+  robotsTxt,
+  sitemapXml,
+  structuredData,
+  xHandle,
+} from './seo'
+import {
+  BANNER,
+  KONAMI_SEQUENCE,
+  type TerminalSession,
+  browseHistory,
+  complete,
+  cowsay,
+  konamiStep,
+  openSession,
+  resolvePath,
+  runCommand,
+} from './terminal'
+
+const at = (column: number, row: number): Model => ({
+  ...initialModel,
+  position: { column, row },
+})
+
+// A story of the app, starting from `model`.
+const storyOf = (model: Model) =>
+  Story.make(App, { route: AppRoute.Home() }).pipe(
+    Effect.map(s => s.given(model)),
+  )
+
+type AppStory = Story.Steps<typeof App>
+
+const expectPosition =
+  (column: number, row: number) =>
+  (s: AppStory): AppStory => {
+    expect(s.model.position).toEqual({ column, row })
+    return s
+  }
+
+// The URL follows each move by replacing the current history entry.
+const replaceUrl = (path: string) =>
+  Router.replace(AppRoute, urlToRoute(path)).pipe(Command.asNoop)
+
+// Settles the URL change and the focus move that follow every move.
+const moved = (s: AppStory): AppStory =>
+  s
+    .resolve(Router.Replace, 'navigated')
+    .resolve(FocusActivePanel, Component.noop)
+
+describe('grid', () => {
+  test('has one column per section', () => {
+    expect(COLUMN_SIZES.length).toBe(SECTIONS.length)
+  })
+
+  test('has four roles, each with its own photo', () => {
+    expect(ROLES.length).toBe(4)
+    Array.makeBy(ROLES.length + 1, row => {
+      expect(Option.isSome(photoFor(1, row))).toBe(true)
+    })
+  })
+
+  test('left and right change section and reset to the first panel', () => {
+    expect(move({ column: 1, row: 4 }, 'Right')).toEqual({ column: 2, row: 0 })
+    expect(move({ column: 1, row: 4 }, 'Left')).toEqual({ column: 0, row: 0 })
+  })
+
+  test('down past the last panel of a section continues to the next section', () => {
+    expect(move({ column: 1, row: ROLES.length }, 'Down')).toEqual({
+      column: 2,
+      row: 0,
+    })
+  })
+
+  test('up from the first panel goes to the last panel of the previous section', () => {
+    expect(move({ column: 2, row: 0 }, 'Up')).toEqual({
+      column: 1,
+      row: ROLES.length,
+    })
+  })
+
+  test('stays put at the edges of the grid', () => {
+    expect(move({ column: 0, row: 0 }, 'Up')).toEqual({ column: 0, row: 0 })
+    expect(move({ column: 0, row: 0 }, 'Left')).toEqual({ column: 0, row: 0 })
+    expect(move({ column: LAST_COLUMN, row: 0 }, 'Down')).toEqual({
+      column: LAST_COLUMN,
+      row: 0,
+    })
+  })
+
+  test('parses deep-link hashes and rejects invalid ones', () => {
+    expect(legacyHashToPosition('#/1/3')).toEqual(
+      Option.some({ column: 1, row: 3 }),
+    )
+    expect(legacyHashToPosition('#/9/0')).toEqual(Option.none())
+    expect(legacyHashToPosition('#/a/b')).toEqual(Option.none())
+    expect(legacyHashToPosition('')).toEqual(Option.none())
+  })
+
+  test('every panel has a semantic path that parses back to it', () => {
+    expect(ALL_PATHS).toEqual([
+      '/',
+      '/expertise',
+      '/expertise/leadership',
+      '/expertise/architecture',
+      '/expertise/product',
+      '/expertise/ai',
+      '/technologies',
+      '/writing',
+      '/writing/generative-ai-without-the-hype',
+      '/clients',
+      '/contact',
+    ])
+    Array.forEach(COLUMN_SIZES, (size, column) =>
+      Array.makeBy(size, row => {
+        const path = positionToPath({ column, row })
+        expect(urlToPosition(`https://hafeed.tech${path}`)).toEqual(
+          Option.some({ column, row }),
+        )
+      }),
+    )
+  })
+
+  test('panels of the main journey are numbered in reading order', () => {
+    const indices = Array.flatMap(FLOW_COLUMN_SIZES, (size, column) =>
+      Array.makeBy(size, row => linearIndex({ column, row })),
+    )
+    expect(indices).toEqual(Array.makeBy(10, index => index))
+  })
+
+  test('articles are left out of the main journey', () => {
+    const writing = { column: 3, row: 0 }
+    const clients = { column: 4, row: 0 }
+    expect(move(writing, 'Down')).toEqual(clients)
+    expect(move(clients, 'Up')).toEqual(writing)
+    expect(isInFlow({ column: 3, row: 1 })).toBe(false)
+  })
+
+  test('arrows inside the articles move between articles only', () => {
+    const lastRow = ARTICLES.length
+    expect(move({ column: 3, row: 1 }, 'Up')).toEqual({ column: 3, row: 0 })
+    expect(canMove({ column: 3, row: lastRow }, 'Down')).toBe(false)
+    expect(move({ column: 3, row: lastRow }, 'Left')).toEqual({
+      column: 2,
+      row: 0,
+    })
+    expect(move({ column: 3, row: lastRow }, 'Right')).toEqual({
+      column: 4,
+      row: 0,
+    })
+  })
+
+  test('unknown paths do not map to a panel', () => {
+    expect(urlToPosition('https://hafeed.tech/expertise/unknown')).toEqual(
+      Option.none(),
+    )
+    expect(urlToPosition('https://hafeed.tech/writing/unknown')).toEqual(
+      Option.none(),
+    )
+    expect(urlToPosition('https://hafeed.tech/nope')).toEqual(Option.none())
+  })
+})
+
+describe('update', () => {
+  it.effect('arrow keys move through the grid and sync the URL', () =>
+    Effect.gen(function* () {
+      const s = yield* storyOf(initialModel)
+      s.send(Message.PressedKey({ key: 'ArrowRight' }))
+        .expectExact(replaceUrl('/expertise'), FocusActivePanel.make())
+        .pipe(moved)
+        .send(Message.PressedKey({ key: 'ArrowDown' }))
+        .pipe(moved, expectPosition(1, 1))
+    }),
+  )
+
+  it.effect('unrelated keys are ignored', () =>
+    Effect.gen(function* () {
+      const s = yield* storyOf(initialModel)
+      s.send(Message.PressedKey({ key: 'a' }))
+        .expectNone()
+        .pipe(expectPosition(0, 0))
+    }),
+  )
+
+  it.effect('End jumps to the contact panel and Home comes back', () =>
+    Effect.gen(function* () {
+      const s = yield* storyOf(initialModel)
+      s.send(Message.PressedKey({ key: 'End' }))
+        .pipe(moved, expectPosition(LAST_COLUMN, 0))
+        .send(Message.PressedKey({ key: 'Home' }))
+        .expectExact(replaceUrl('/'), FocusActivePanel.make())
+        .pipe(moved, expectPosition(0, 0))
+    }),
+  )
+
+  it.effect(
+    'a wheel gesture advances one panel and closes the wheel gate',
+    () =>
+      Effect.gen(function* () {
+        const s = yield* storyOf(at(1, 0))
+        s.send(Message.Wheeled({ deltaX: 0, deltaY: 80 }))
+          .expectExact(
+            replaceUrl('/expertise/leadership'),
+            WaitForWheelCooldown.make(),
+            FocusActivePanel.make(),
+          )
+          .resolve(Router.Replace, 'navigated')
+          .resolve(FocusActivePanel, Component.noop)
+          .resolve(
+            WaitForWheelCooldown,
+            Message.CompletedWaitForWheelCooldown(),
+          )
+        expect(s.model.position).toEqual({ column: 1, row: 1 })
+        expect(s.model.wheelGate).toBe('Open')
+      }),
+  )
+
+  it.effect('wheel events during the cooldown are ignored', () =>
+    Effect.gen(function* () {
+      const s = yield* storyOf({ ...at(1, 1), wheelGate: 'CoolingDown' })
+      s.send(Message.Wheeled({ deltaX: 0, deltaY: 120 }))
+        .expectNone()
+        .pipe(expectPosition(1, 1))
+    }),
+  )
+
+  it.effect('small wheel deltas are ignored', () =>
+    Effect.gen(function* () {
+      const s = yield* storyOf(initialModel)
+      s.send(Message.Wheeled({ deltaX: 0, deltaY: 5 }))
+        .expectNone()
+        .pipe(expectPosition(0, 0))
+    }),
+  )
+
+  it.effect('a horizontal swipe changes section', () =>
+    Effect.gen(function* () {
+      const s = yield* storyOf(initialModel)
+      s.send(
+        Message.StartedTouch({
+          x: 300,
+          y: 400,
+          canScrollUp: false,
+          canScrollDown: false,
+          isInCarousel: false,
+        }),
+      )
+        .send(Message.EndedTouch({ x: 100, y: 410 }))
+        .pipe(moved, expectPosition(1, 0))
+    }),
+  )
+
+  it.effect(
+    'a vertical swipe inside scrollable content does not change panel',
+    () =>
+      Effect.gen(function* () {
+        const s = yield* storyOf(at(1, 0))
+        s.send(
+          Message.StartedTouch({
+            x: 200,
+            y: 600,
+            canScrollUp: false,
+            canScrollDown: true,
+            isInCarousel: false,
+          }),
+        )
+          .send(Message.EndedTouch({ x: 205, y: 300 }))
+          .expectNone()
+          .pipe(expectPosition(1, 0))
+      }),
+  )
+
+  it.effect('a short tap is not a swipe', () =>
+    Effect.gen(function* () {
+      const s = yield* storyOf(initialModel)
+      s.send(
+        Message.StartedTouch({
+          x: 200,
+          y: 200,
+          canScrollUp: false,
+          canScrollDown: false,
+          isInCarousel: false,
+        }),
+      )
+        .send(Message.EndedTouch({ x: 210, y: 205 }))
+        .expectNone()
+      expect(s.model.position).toEqual({ column: 0, row: 0 })
+      expect(Option.isNone(s.model.maybeTouchStart)).toBe(true)
+    }),
+  )
+
+  it.effect('the language toggle switches and persists the language', () =>
+    Effect.gen(function* () {
+      const s = yield* storyOf(initialModel)
+      s.send(Message.ClickedLanguageToggle())
+        .expectExact(SaveLanguage.make({ language: 'en' }))
+        .resolve(SaveLanguage, Component.noop)
+      expect(s.model.language).toBe('en')
+    }),
+  )
+
+  it.effect('a legacy hash link is redirected to its semantic path', () =>
+    Effect.gen(function* () {
+      const s = yield* storyOf(initialModel)
+      s.send(
+        Message.LoadedBrowserState({
+          hash: '#/4/0',
+          language: 'en',
+          themePreference: 'Dark',
+        }),
+      )
+        .expectExact(replaceUrl('/clients'))
+        .resolve(Router.Replace, 'navigated')
+      expect(s.model.position).toEqual({ column: 4, row: 0 })
+      expect(s.model.language).toBe('en')
+      expect(s.model.themePreference).toBe('Dark')
+    }),
+  )
+
+  it.effect('the theme toggle forces the opposite of the system theme', () =>
+    Effect.gen(function* () {
+      const s = yield* storyOf(initialModel)
+      s.send(Message.ChangedSystemTheme({ theme: 'Light' }))
+        .send(Message.ClickedThemeToggle())
+        .expectExact(
+          ApplyTheme.make({ themePreference: 'Dark' }),
+          SaveThemePreference.make({ themePreference: 'Dark' }),
+        )
+        .resolve(ApplyTheme, Component.noop)
+        .resolve(SaveThemePreference, Component.noop)
+      expect(s.model.themePreference).toBe('Dark')
+    }),
+  )
+
+  it.effect('toggling back to the system theme follows the system again', () =>
+    Effect.gen(function* () {
+      const s = yield* storyOf({
+        ...initialModel,
+        themePreference: 'Dark',
+        systemTheme: 'Light',
+      })
+      s.send(Message.ClickedThemeToggle())
+        .resolve(ApplyTheme, Component.noop)
+        .resolve(SaveThemePreference, Component.noop)
+      expect(s.model.themePreference).toBe('System')
+    }),
+  )
+
+  it.effect('clicking a logo opens its full-screen description', () =>
+    Effect.gen(function* () {
+      const s = yield* storyOf(at(2, 0))
+      s.send(
+        Message.ClickedLogo({ kind: 'Technology', id: 'react' }),
+      ).expectNone()
+      expect(s.model.maybeSelectedLogo).toEqual(
+        Option.some({ kind: 'Technology', id: 'react' }),
+      )
+    }),
+  )
+
+  it.effect('navigation is frozen while a description is open', () =>
+    Effect.gen(function* () {
+      const s = yield* storyOf({
+        ...at(4, 0),
+        maybeSelectedLogo: Option.some({ kind: 'Client', id: 'kering' }),
+      })
+      s.send(Message.PressedKey({ key: 'ArrowRight' }))
+        .send(Message.Wheeled({ deltaX: 0, deltaY: 120 }))
+        .send(Message.ClickedArrow({ direction: 'Left' }))
+        .expectNone()
+        .pipe(expectPosition(4, 0))
+    }),
+  )
+
+  it.effect(
+    'Escape closes the description and restores focus on the logo',
+    () =>
+      Effect.gen(function* () {
+        const s = yield* storyOf({
+          ...at(4, 0),
+          maybeSelectedLogo: Option.some({ kind: 'Client', id: 'kering' }),
+        })
+        s.send(Message.PressedKey({ key: 'Escape' }))
+          .expectExact(
+            RestoreLogoFocus.make({
+              selector: '[data-logo-tile="Client-kering"]',
+            }),
+          )
+          .resolve(RestoreLogoFocus, Component.noop)
+        expect(Option.isNone(s.model.maybeSelectedLogo)).toBe(true)
+      }),
+  )
+
+  it.effect(
+    'a horizontal swipe inside the carousel does not change section',
+    () =>
+      Effect.gen(function* () {
+        const s = yield* storyOf(at(2, 0))
+        s.send(
+          Message.StartedTouch({
+            x: 300,
+            y: 400,
+            canScrollUp: false,
+            canScrollDown: false,
+            isInCarousel: true,
+          }),
+        )
+          .send(Message.EndedTouch({ x: 80, y: 405 }))
+          .expectNone()
+          .pipe(expectPosition(2, 0))
+      }),
+  )
+
+  it.effect('clicking the brand replays the typing and goes home', () =>
+    Effect.gen(function* () {
+      const s = yield* storyOf(at(3, 0))
+      s.send(Message.ClickedBrand())
+        .expectExact(replaceUrl('/'), FocusActivePanel.make())
+        .pipe(moved)
+      expect(s.model.position).toEqual({ column: 0, row: 0 })
+      expect(s.model.brandTypingCount).toBe(1)
+    }),
+  )
+
+  it.effect('the replay interval replays the typing', () =>
+    Effect.gen(function* () {
+      const s = yield* storyOf(initialModel)
+      // The interval is a Subscription, delivered by its key.
+      expect(s.subscriptions).toContain('brandReplay')
+      s.subscription('brandReplay', Message.ElapsedBrandReplayInterval())
+        .subscription('brandReplay', Message.ElapsedBrandReplayInterval())
+        .expectNone()
+      expect(s.model.brandTypingCount).toBe(2)
+    }),
+  )
+
+  it.effect('clicking an internal link navigates to its panel', () =>
+    Effect.gen(function* () {
+      const s = yield* storyOf(initialModel)
+      s.send(Message.ClickedLink({ route: urlToRoute('/expertise/ai') }))
+        .expectExact(replaceUrl('/expertise/ai'), FocusActivePanel.make())
+        .pipe(moved, expectPosition(1, 4))
+    }),
+  )
+})
+
+describe('markdown versions', () => {
+  test('one Markdown file per route, plus llms.txt and llms-full.txt', () => {
+    const paths = Array.map(markdownFiles(), file => file.path)
+    expect(paths).toEqual([
+      '/index.md',
+      '/expertise.md',
+      ...Array.map(ROLES, role => `/expertise/${role.id}.md`),
+      '/technologies.md',
+      '/writing.md',
+      ...Array.map(ARTICLES, article => `/writing/${article.slug}.md`),
+      '/clients.md',
+      '/contact.md',
+      '/.md',
+      '/llms.txt',
+      '/llms-full.txt',
+    ])
+    expect(paths.length).toBe(ALL_PATHS.length + 3)
+  })
+
+  test('maps canonical URLs to their Markdown path', () => {
+    expect(markdownPathForUrl('https://hafeed.tech/')).toBe('/index.md')
+    expect(markdownPathForUrl('https://hafeed.tech/expertise/ai')).toBe(
+      '/expertise/ai.md',
+    )
+  })
+
+  test('the clients page lists every client', () => {
+    const markdown = pageMarkdown({ column: 4, row: 0 }, 'fr')
+    Array.forEach(CLIENTS, client => {
+      expect(markdown).toContain(`## ${client.name}`)
+    })
+    expect(markdown).toContain('url: https://hafeed.tech/clients')
+  })
+
+  test('llms.txt indexes every page', () => {
+    const index = llmsTxt()
+    expect(index.startsWith('# hafeed.tech\n')).toBe(true)
+    Array.forEach(ALL_PATHS, path => {
+      const markdownPath = path === '/' ? '/index.md' : `${path}.md`
+      expect(index).toContain(`(https://hafeed.tech${markdownPath})`)
+    })
+  })
+
+  test('placeholder contact links are left out', () => {
+    expect(pageMarkdown({ column: 5, row: 0 }, 'fr')).not.toContain('TODO')
+  })
+})
+
+describe('seo', () => {
+  const positions = Array.flatMap(COLUMN_SIZES, (size, column) =>
+    Array.makeBy(size, row => ({ column, row })),
+  )
+
+  test('every page has its own description that fits search snippets', () => {
+    const descriptions = Array.map(positions, position =>
+      pageDescription(position, 'fr'),
+    )
+    Array.forEach(descriptions, description => {
+      expect(description.length).toBeGreaterThan(40)
+      expect(description.length).toBeLessThanOrEqual(160)
+    })
+    expect(new Set(descriptions).size).toBe(descriptions.length)
+  })
+
+  test('finds the page of every canonical URL', () => {
+    Array.forEach(positions, position => {
+      expect(
+        positionForUrl(`https://hafeed.tech${positionToPath(position)}`),
+      ).toEqual(Option.some(position))
+    })
+    expect(positionForUrl('https://hafeed.tech/nope')).toEqual(Option.none())
+  })
+
+  test('structured data describes the person, the service and the page', () => {
+    const graph = (
+      column: number,
+      row: number,
+    ): ReadonlyArray<Record<string, unknown>> =>
+      JSON.parse(JSON.stringify(structuredData({ column, row }, 'Titre')))[
+        '@graph'
+      ]
+    const types = Array.map(graph(0, 0), node => node['@type'])
+    expect(types).toEqual([
+      'Person',
+      'ProfessionalService',
+      'WebSite',
+      'WebPage',
+    ])
+    const rolePage = Array.findFirst(
+      graph(1, 1),
+      node => node['@type'] === 'WebPage',
+    )
+    expect(Option.map(rolePage, page => page['mainEntity'])).toEqual(
+      Option.some({
+        '@id': 'https://hafeed.tech/expertise/leadership#service',
+      }),
+    )
+    const clientsJson = JSON.stringify(graph(4, 0))
+    Array.forEach(CLIENTS, client => {
+      expect(clientsJson).toContain(`"name":"${client.name}"`)
+    })
+    expect(JSON.stringify(graph(5, 0))).not.toContain('TODO')
+    expect(JSON.stringify(graph(1, 2))).toContain('BreadcrumbList')
+  })
+
+  test('JSON-LD can never close its script element early', () => {
+    const script = jsonLdScript({ name: '</script><script>alert(1)' })
+    expect(script.match(/<\/script/g)?.length).toBe(1)
+  })
+
+  test('the page head carries description, Open Graph and alternates', () => {
+    const head = pageHead({ column: 4, row: 0 }, 'Références — hafeed.tech')
+    expect(head).toContain('<meta name="description"')
+    expect(head).toContain(
+      '<meta property="og:title" content="Références — hafeed.tech">',
+    )
+    expect(head).toContain('href="/clients.md"')
+    expect(head).toContain('application/ld+json')
+  })
+
+  test('sitemap lists every page and robots welcomes AI crawlers', () => {
+    const sitemap = sitemapXml()
+    Array.forEach(ALL_PATHS, path => {
+      expect(sitemap).toContain(`<loc>https://hafeed.tech${path}</loc>`)
+    })
+    expect(sitemap.match(/<lastmod>/g)?.length).toBe(ARTICLES.length)
+    const robots = robotsTxt()
+    expect(robots).toContain('Sitemap: https://hafeed.tech/sitemap.xml')
+    Array.forEach(['GPTBot', 'ClaudeBot', 'PerplexityBot'], crawler => {
+      expect(robots).toContain(`User-agent: ${crawler}`)
+    })
+    expect(robots).not.toContain('Disallow')
+  })
+})
+
+describe('social links', () => {
+  test('extracts the X handle used for twitter:site and twitter:creator', () => {
+    expect(xHandle('https://x.com/hafeedtech')).toEqual(
+      Option.some('@hafeedtech'),
+    )
+    expect(xHandle('https://twitter.com/@hafeed/')).toEqual(
+      Option.some('@hafeed'),
+    )
+    expect(xHandle('https://x.com/')).toEqual(Option.none())
+    expect(xHandle('not a url')).toEqual(Option.none())
+  })
+
+  test('placeholder social links are never exposed in the page head', () => {
+    expect(pageHead({ column: 5, row: 0 }, 'Contact')).not.toContain('TODO')
+  })
+})
+
+describe('articles', () => {
+  test('the parser turns the supported Markdown into typed blocks', () => {
+    const blocks = parseArticle(
+      [
+        'Intro with **bold**, *emphasis* and [a link](https://example.com).',
+        '## A heading',
+        '- first',
+        '- second',
+        '',
+        '1. one',
+        '2. two',
+        '',
+        '> A quote',
+        '',
+        '<script>alert(1)</script> and [bad](javascript:void0)',
+      ].join('\n'),
+    )
+    expect(Array.map(blocks, block => block._tag)).toEqual([
+      'Paragraph',
+      'Heading',
+      'List',
+      'List',
+      'Quote',
+      'Paragraph',
+    ])
+    expect(blocks[0]).toEqual({
+      _tag: 'Paragraph',
+      inlines: [
+        { _tag: 'Text', text: 'Intro with ' },
+        { _tag: 'Strong', text: 'bold' },
+        { _tag: 'Text', text: ', ' },
+        { _tag: 'Emphasis', text: 'emphasis' },
+        { _tag: 'Text', text: ' and ' },
+        { _tag: 'Link', text: 'a link', url: 'https://example.com' },
+        { _tag: 'Text', text: '.' },
+      ],
+    })
+    expect(blocks[3]).toMatchObject({ _tag: 'List', ordered: true })
+    // Raw HTML stays text, and unsafe link targets are dropped.
+    expect(blocks[5]).toEqual({
+      _tag: 'Paragraph',
+      inlines: [
+        { _tag: 'Text', text: '<script>alert(1)</script> and ' },
+        { _tag: 'Text', text: 'bad' },
+      ],
+    })
+  })
+
+  test('every article body parses into headings and paragraphs, in both languages', () => {
+    Array.forEach(ARTICLES, article =>
+      Array.forEach(['fr', 'en'] as const, language => {
+        const blocks = parseArticle(article.body[language])
+        expect(blocks.some(block => block._tag === 'Heading')).toBe(true)
+        expect(blocks.length).toBeGreaterThan(10)
+      }),
+    )
+  })
+
+  test('dates and reading time are formatted per language', () => {
+    expect(formatDate('2026-11-16', 'fr')).toBe('16 novembre 2026')
+    expect(formatDate('2026-03-01', 'en')).toBe('1 March 2026')
+    Array.forEach(ARTICLES, article => {
+      expect(articleMeta(article, 'fr')).toMatch(/min de lecture$/)
+    })
+  })
+
+  test('an article page has its own description and a BlogPosting', () => {
+    Array.forEach(ARTICLES, (article, index) => {
+      const position = { column: 3, row: index + 1 }
+      expect(pageDescription(position, 'fr')).toBe(
+        localize('fr', article.summary),
+      )
+      const json = JSON.stringify(structuredData(position, 'Titre'))
+      expect(json).toContain('"@type":"BlogPosting"')
+      expect(json).toContain(`"datePublished":"${article.datePublished}"`)
+    })
+  })
+
+  it.effect(
+    'arrow keys scroll a long panel before moving to the next one',
+    () =>
+      Effect.gen(function* () {
+        const s = yield* storyOf(at(3, 1))
+        s.send(Message.PressedScrollKey({ key: 'ArrowDown' }))
+          .expectExact(ScrollActivePanel.make({ key: 'ArrowDown' }))
+          .resolve(ScrollActivePanel, Component.noop)
+          .pipe(expectPosition(3, 1))
+      }),
+  )
+})
+
+describe('reading progress', () => {
+  it.effect('scrolling an article updates the reading progress', () =>
+    Effect.gen(function* () {
+      const s = yield* storyOf(at(3, 1))
+      s.send(Message.ScrolledArticle({ progress: 40 })).expectNone()
+      expect(s.model.readingProgress).toBe(40)
+    }),
+  )
+
+  it.effect('opening an article measures where the reader stands', () =>
+    Effect.gen(function* () {
+      const s = yield* storyOf(at(3, 0))
+      s.send(
+        Message.ClickedLink({
+          route: urlToRoute('/writing/generative-ai-without-the-hype'),
+        }),
+      )
+        .expectExact(
+          replaceUrl('/writing/generative-ai-without-the-hype'),
+          FocusActivePanel.make(),
+          MeasureReadingProgress.make({
+            slug: 'generative-ai-without-the-hype',
+          }),
+        )
+        .resolve(Router.Replace, 'navigated')
+        .resolve(FocusActivePanel, Component.noop)
+        .resolve(
+          MeasureReadingProgress,
+          Message.CompletedMeasureReadingProgress({ progress: 25 }),
+        )
+      expect(s.model.readingProgress).toBe(25)
+    }),
+  )
+
+  it.effect('leaving the articles resets the reading progress', () =>
+    Effect.gen(function* () {
+      const s = yield* storyOf({ ...at(3, 1), readingProgress: 70 })
+      s.send(Message.PressedKey({ key: 'ArrowRight' }))
+        .expectExact(replaceUrl('/clients'), FocusActivePanel.make())
+        .pipe(moved)
+      expect(s.model.readingProgress).toBe(0)
+    }),
+  )
+
+  test('the time left follows the reading progress', () => {
+    const article = ARTICLES[0]!
+    const minutes = articleReadingMinutes(article, 'fr')
+    expect(remainingLabel(article, 0, 'fr')).toBe(
+      `${minutes} ${minutes === 1 ? 'min restante' : 'min restantes'}`,
+    )
+    expect(remainingLabel(article, 99, 'fr')).toBe('1 min restante')
+    expect(remainingLabel(article, 100, 'fr')).toBe('Lecture terminée')
+    expect(remainingLabel(article, 100, 'en')).toBe('Finished')
+  })
+})
+
+describe('main journey', () => {
+  it.effect(
+    'the wheel goes from the writing panel straight to the clients',
+    () =>
+      Effect.gen(function* () {
+        const s = yield* storyOf(at(3, 0))
+        s.send(Message.Wheeled({ deltaX: 0, deltaY: 80 }))
+          .expectExact(
+            replaceUrl('/clients'),
+            WaitForWheelCooldown.make(),
+            FocusActivePanel.make(),
+          )
+          .resolve(Router.Replace, 'navigated')
+          .resolve(FocusActivePanel, Component.noop)
+          .resolve(
+            WaitForWheelCooldown,
+            Message.CompletedWaitForWheelCooldown(),
+          )
+          .pipe(expectPosition(4, 0))
+      }),
+  )
+})
+
+describe('not found', () => {
+  const notFound: Model = { ...initialModel, page: 'NotFound' }
+
+  // The page the app opens on, from the route the Router reads in the URL.
+  const pageAt = (path: string) =>
+    Story.make(App, { route: urlToRoute(path) }).pipe(
+      Effect.map(s => s.model.page),
+    )
+
+  it.effect('an unknown URL opens the 404 page', () =>
+    Effect.gen(function* () {
+      expect(yield* pageAt('/nope')).toBe('NotFound')
+      expect(yield* pageAt('/writing/unknown')).toBe('NotFound')
+      expect(yield* pageAt('/clients')).toBe('Grid')
+    }),
+  )
+
+  it.effect('going back to an unknown URL shows the 404 page', () =>
+    Effect.gen(function* () {
+      const s = yield* storyOf(at(4, 0))
+      s.send(Message.ChangedRoute({ route: urlToRoute('/nope') })).expectNone()
+      expect(s.model.page).toBe('NotFound')
+    }),
+  )
+
+  it.effect('a link from the 404 page leads back into the site', () =>
+    Effect.gen(function* () {
+      const s = yield* storyOf(notFound)
+      s.send(Message.ClickedLink({ route: urlToRoute('/contact') })).pipe(moved)
+      expect(s.model.page).toBe('Grid')
+      expect(s.model.position).toEqual({ column: 5, row: 0 })
+    }),
+  )
+
+  it.effect(
+    'the home link works from the 404 page even though home is the background',
+    () =>
+      Effect.gen(function* () {
+        const s = yield* storyOf(notFound)
+        s.send(Message.ClickedLink({ route: urlToRoute('/') })).pipe(moved)
+        expect(s.model.page).toBe('Grid')
+      }),
+  )
+
+  it.effect('arrows and the wheel do nothing on the 404 page', () =>
+    Effect.gen(function* () {
+      const s = yield* storyOf(notFound)
+      s.send(Message.PressedKey({ key: 'ArrowRight' }))
+        .send(Message.Wheeled({ deltaX: 0, deltaY: 80 }))
+        .expectNone()
+      expect(s.model.page).toBe('NotFound')
+    }),
+  )
+
+  test('the 404 document is kept out of search results', () => {
+    expect(pageHead({ column: 5, row: 0 }, 'Contact')).not.toContain('noindex')
+  })
+})
+
+describe('accessibility controls', () => {
+  it.effect('the pause button stops and restarts the logo carousels', () =>
+    Effect.gen(function* () {
+      const s = yield* storyOf(at(4, 0))
+      s.send(Message.ClickedCarouselPause())
+      expect(s.model.isCarouselPaused).toBe(true)
+      s.send(Message.ClickedCarouselPause())
+      expect(s.model.isCarouselPaused).toBe(false)
+    }),
+  )
+
+  it.effect('the ‹ › buttons scroll the carousel', () =>
+    Effect.gen(function* () {
+      const s = yield* storyOf(at(4, 0))
+      s.send(Message.ClickedCarouselStep({ kind: 'Client', direction: 'Next' }))
+        .expectExact(ScrollCarousel.make({ kind: 'Client', direction: 'Next' }))
+        .resolve(ScrollCarousel, Component.noop)
+    }),
+  )
+
+  it.effect('the skip link moves focus to the main content', () =>
+    Effect.gen(function* () {
+      const s = yield* storyOf(initialModel)
+      s.send(Message.ClickedSkipToContent())
+        .expectExact(FocusMainContent.make())
+        .resolve(FocusMainContent, Component.noop)
+    }),
+  )
+
+  it.effect('Home inside a long panel scrolls to the top of its text', () =>
+    Effect.gen(function* () {
+      const s = yield* storyOf(at(3, 1))
+      s.send(Message.PressedScrollKey({ key: 'Home' }))
+        .expectExact(ScrollActivePanel.make({ key: 'Home' }))
+        .resolve(ScrollActivePanel, Component.noop)
+        .pipe(expectPosition(3, 1))
+    }),
+  )
+})
+
+describe('official websites', () => {
+  test('every technology and client links to an https website', () => {
+    Array.forEach([...TECHNOLOGIES, ...CLIENTS], item => {
+      expect(item.url).toMatch(/^https:\/\/[a-z0-9.-]+\.[a-z]+$/)
+    })
+  })
+
+  test('the displayed domain drops the protocol and www', () => {
+    expect(displayDomain('https://www.kering.com')).toBe('kering.com')
+    expect(displayDomain('https://react.dev/')).toBe('react.dev')
+  })
+})
+
+describe('terminal easter egg', () => {
+  const fresh = () => openSession('fr')
+  const run = (session: TerminalSession, input: string) =>
+    runCommand(session, input, 'fr')
+  const lastText = (session: TerminalSession): string =>
+    Array.join(
+      Array.map(session.lines, terminalLine => terminalLine.text),
+      '\n',
+    )
+
+  test('ls lists the Markdown files and folders, -a shows the hidden .md', () => {
+    const listed = lastText(run(fresh(), 'ls').session)
+    expect(listed).toContain('index.md')
+    expect(listed).toContain('writing/')
+    expect(listed).toContain('llms.txt')
+    expect(listed.split(/\s+/)).not.toContain('.md')
+    expect(lastText(run(fresh(), 'ls -a').session)).toContain('.md')
+  })
+
+  test('cd and cat read the articles, with clear errors', () => {
+    const inWriting = run(fresh(), 'cd writing').session
+    expect(inWriting.cwd).toBe('/writing')
+    const read = run(inWriting, 'cat generative-ai-without-the-hype.md').session
+    expect(lastText(read)).toContain(
+      '# L’IA générative en entreprise, sans le battage',
+    )
+    expect(lastText(run(inWriting, 'cat nope.md').session)).toContain(
+      'Aucun fichier ou dossier de ce nom',
+    )
+    expect(lastText(run(fresh(), 'cat writing').session)).toContain(
+      'Est un dossier',
+    )
+    expect(run(inWriting, 'cd ..').session.cwd).toBe('/')
+  })
+
+  test('open navigates to the matching page', () => {
+    expect(run(fresh(), 'open clients.md').effect).toEqual({
+      _tag: 'Navigate',
+      path: '/clients',
+    })
+    expect(run(fresh(), 'open index.md').effect).toEqual({
+      _tag: 'Navigate',
+      path: '/',
+    })
+    expect(run(fresh(), 'open writing').effect).toEqual({
+      _tag: 'Navigate',
+      path: '/writing',
+    })
+  })
+
+  test('unknown commands suggest the closest one, and jokes answer', () => {
+    expect(lastText(run(fresh(), 'cta index.md').session)).toContain(
+      'Vouliez-vous dire `cat` ?',
+    )
+    expect(lastText(run(fresh(), 'sudo rm -rf /').session)).toContain('sudoers')
+    expect(run(fresh(), 'exit').effect).toEqual({ _tag: 'Close' })
+  })
+
+  test('Tab completes commands and paths; history comes back with ↑', () => {
+    expect(complete({ ...fresh(), input: 'ca' }, 'fr').input).toBe('cat ')
+    expect(complete({ ...fresh(), input: 'cat wri' }, 'fr').input).toBe(
+      'cat writing',
+    )
+    expect(complete({ ...fresh(), input: 'cat writing/ge' }, 'fr').input).toBe(
+      'cat writing/generative-ai-without-the-hype.md ',
+    )
+    const afterLs = run(fresh(), 'ls').session
+    expect(browseHistory(afterLs, 'Previous').input).toBe('ls')
+    expect(resolvePath('/writing', '../clients.md')).toBe('/clients.md')
+  })
+
+  test('the Konami code walks to completion', () => {
+    const steps = KONAMI_SEQUENCE.reduce(konamiStep, 0)
+    expect(steps).toBe(KONAMI_SEQUENCE.length)
+    expect(konamiStep(3, 'x')).toBe(0)
+    const withExtraUp = ['ArrowUp', ...KONAMI_SEQUENCE].reduce(konamiStep, 0)
+    expect(withExtraUp).toBe(KONAMI_SEQUENCE.length)
+  })
+
+  test('history keeps the line being typed, and ↑ at the top changes nothing', () => {
+    const afterLs = run(fresh(), 'ls').session
+    const typing = { ...afterLs, input: 'cat ind' }
+    const up = browseHistory(typing, 'Previous')
+    expect(up.input).toBe('ls')
+    expect(browseHistory(up, 'Previous')).toBe(up)
+    expect(browseHistory(up, 'Next').input).toBe('cat ind')
+    expect(browseHistory(typing, 'Next')).toBe(typing)
+  })
+
+  test('grep on a folder, head -n without a number, completion after spaces', () => {
+    expect(lastText(run(fresh(), 'grep CTO writing').session)).toContain(
+      'grep: writing: Is a directory',
+    )
+    expect(lastText(run(fresh(), 'head -n index.md').session)).not.toContain(
+      'Aucun fichier',
+    )
+    expect(complete({ ...fresh(), input: '  ca' }, 'fr').input).toBe('  cat ')
+  })
+
+  it.effect('` opens and closes the terminal; Enter runs a command', () =>
+    Effect.gen(function* () {
+      const s = yield* storyOf(initialModel)
+      s.send(Message.PressedTerminalToggle())
+      expect(Option.isSome(s.model.maybeTerminal)).toBe(true)
+      s.send(Message.ChangedTerminalInput({ value: 'pwd' }))
+        .send(Message.PressedTerminalKey({ key: 'Enter', ctrlKey: false }))
+        // The caret goes to the end of the (now empty) field, and the new
+        // output scrolls into view.
+        .resolve(HtmlCommand.Select, { found: true })
+        .resolve(ScrollTerminalToEnd, Component.noop)
+      const session = Option.getOrThrow(s.model.maybeTerminal)
+      expect(lastText(session)).toContain('/home/visitor')
+      s.send(Message.PressedTerminalToggle()).resolve(
+        FocusMainContent,
+        Component.noop,
+      )
+      expect(Option.isNone(s.model.maybeTerminal)).toBe(true)
+    }),
+  )
+
+  it.effect(
+    '#terminal opens it on load and grid navigation is frozen meanwhile',
+    () =>
+      Effect.gen(function* () {
+        const s = yield* storyOf(initialModel)
+        s.send(
+          Message.LoadedBrowserState({
+            hash: '#terminal',
+            language: 'fr',
+            themePreference: 'System',
+          }),
+        )
+          // The hash goes from the address bar, the path stays.
+          .expectExact(RemoveUrlHash.make())
+          .resolve(RemoveUrlHash, Component.noop)
+          .send(Message.PressedKey({ key: 'ArrowRight' }))
+          .expectNone()
+        expect(Option.isSome(s.model.maybeTerminal)).toBe(true)
+        expect(s.model.position).toEqual({ column: 0, row: 0 })
+      }),
+  )
+})
+
+describe('terminal shortcut', () => {
+  const key = (
+    init: Partial<{
+      key: string
+      code: string
+      ctrlKey: boolean
+      altKey: boolean
+      metaKey: boolean
+    }>,
+  ) => ({
+    key: '',
+    code: '',
+    ctrlKey: false,
+    altKey: false,
+    metaKey: false,
+    ...init,
+  })
+
+  test('opens with `, ² and the AZERTY dead keys, not Ctrl+Alt+T', () => {
+    expect(isTerminalToggleKey(key({ key: '`', code: 'Backquote' }))).toBe(true)
+    expect(isTerminalToggleKey(key({ key: '²', code: 'Backquote' }))).toBe(true)
+    // Mac French AZERTY: the £/` key left of Enter is a dead key.
+    expect(isTerminalToggleKey(key({ key: 'Dead', code: 'Backslash' }))).toBe(
+      true,
+    )
+    // PC French AZERTY: AltGr+7 is a dead ` (AltGr reports Ctrl+Alt).
+    expect(
+      isTerminalToggleKey(
+        key({ key: 'Dead', code: 'Digit7', ctrlKey: true, altKey: true }),
+      ),
+    ).toBe(true)
+    expect(
+      isTerminalToggleKey(
+        key({ key: 't', code: 'KeyT', ctrlKey: true, altKey: true }),
+      ),
+    ).toBe(false)
+    // Other dead keys (^ on AZERTY) and ordinary letters do not.
+    expect(isTerminalToggleKey(key({ key: 'Dead', code: 'BracketLeft' }))).toBe(
+      false,
+    )
+    expect(isTerminalToggleKey(key({ key: 't', code: 'KeyT' }))).toBe(false)
+  })
+})
+
+describe('terminal banner', () => {
+  test('the terminal opens on the hafeed.tech_ ASCII art banner', () => {
+    const lines = openSession('fr').lines
+    expect(Array.take(lines, BANNER.length)).toEqual(
+      Array.map(BANNER, text => ({ kind: 'Banner', text })),
+    )
+  })
+})
+
+describe('hidden cowsay command', () => {
+  test('the cow says what you type, in a speech bubble', () => {
+    expect(cowsay('bonjour')).toEqual([
+      ' _________',
+      '< bonjour >',
+      ' ---------',
+      '        \\   ^__^',
+      '         \\  (oo)\\_______',
+      '            (__)\\       )\\/\\',
+      '                ||----w |',
+      '                ||     ||',
+    ])
+    const long = cowsay(
+      'un message assez long pour tenir sur plusieurs lignes dans la bulle',
+    )
+    expect(long[1]?.startsWith('/ ')).toBe(true)
+    expect(long[2]?.startsWith('\\ ')).toBe(true)
+  })
+
+  test('cowsay runs in the terminal but stays out of help and completion', () => {
+    const said = runCommand(openSession('fr'), 'cowsay hello', 'fr').session
+    expect(
+      said.lines.some(terminalLine => terminalLine.text === '< hello >'),
+    ).toBe(true)
+    const help = runCommand(openSession('fr'), 'help', 'fr').session
+    expect(
+      help.lines.some(terminalLine => terminalLine.text.includes('cowsay')),
+    ).toBe(false)
+    expect(complete({ ...openSession('fr'), input: 'cow' }, 'fr').input).toBe(
+      'cow',
+    )
+  })
+})
+
+describe('name card', () => {
+  it.effect('opens and closes when the popover asks', () =>
+    Effect.gen(function* () {
+      const s = yield* storyOf(initialModel)
+      expect(s.model.isNameCardOpen).toBe(false)
+      s.send(Message.RequestedOpenNameCard())
+      expect(s.model.isNameCardOpen).toBe(true)
+      s.send(Message.RequestedCloseNameCard())
+      expect(s.model.isNameCardOpen).toBe(false)
+    }),
+  )
+
+  it.effect('closes when the visitor moves to another panel', () =>
+    Effect.gen(function* () {
+      const s = yield* storyOf({ ...initialModel, isNameCardOpen: true })
+      moved(s.send(Message.PressedKey({ key: 'ArrowRight' })))
+      expectPosition(1, 0)(s)
+      expect(s.model.isNameCardOpen).toBe(false)
+    }),
+  )
+
+  it.effect('closes when a wheel move leaves the home panel', () =>
+    Effect.gen(function* () {
+      const s = yield* storyOf({ ...initialModel, isNameCardOpen: true })
+      moved(s.send(Message.Wheeled({ deltaX: 0, deltaY: 120 }))).resolve(
+        WaitForWheelCooldown,
+        Message.CompletedWaitForWheelCooldown(),
+      )
+      expect(s.model.isNameCardOpen).toBe(false)
+    }),
+  )
+
+  it.effect('closes when the terminal opens over the page', () =>
+    Effect.gen(function* () {
+      const s = yield* storyOf({ ...initialModel, isNameCardOpen: true })
+      s.send(Message.PressedTerminalToggle())
+      expect(Option.isSome(s.model.maybeTerminal)).toBe(true)
+      expect(s.model.isNameCardOpen).toBe(false)
+    }),
+  )
+
+  test('the name keeps its case and the distance holds', () => {
+    expect(IDENTITY.name).toBe('Hafid HAFIDI')
+    // The card's claim, checked: the last name is the first name plus one
+    // letter, so a single insertion separates them.
+    const first = 'Hafid'
+    const last = 'Hafidi'
+    expect(last.startsWith(first)).toBe(true)
+    expect(last.length - first.length).toBe(1)
+    expect(NAME_CARD.distance).toBe(`d(${first}, ${last}) = 1`)
+    expect(IDENTITY.name.toLowerCase()).toBe(`${first} ${last}`.toLowerCase())
+  })
+})

@@ -1,0 +1,8 @@
+# Netlify / Cloudflare Pages: the Markdown and text files are UTF-8.
+# Without a charset, browsers read them as windows-1252 (â€™, Ã©…).
+/*.md
+  Content-Type: text/markdown; charset=utf-8
+/.md
+  Content-Type: text/markdown; charset=utf-8
+/*.txt
+  Content-Type: text/plain; charset=utf-8

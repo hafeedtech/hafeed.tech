@@ -1,0 +1,1526 @@
+import { Array, Match, Option, pipe } from 'effect'
+import { type View } from 'effect/ui'
+import { Html } from 'effect/ui/html'
+import { Popover } from 'effect/ui/kit'
+
+import { type Block, type Inline } from './articleMarkdown'
+import {
+  ARTICLES_COLUMN,
+  articleAt,
+  articleBlocks,
+  articleMeta,
+  articlePosition,
+  remainingLabel,
+} from './articles'
+import { CenterCurrentSection, FocusOnMount, RunLogoCarousel } from './carousel'
+import {
+  ARTICLES,
+  type Article,
+  CLIENTS,
+  IDENTITY,
+  type Language,
+  type Localized,
+  NAME_CARD,
+  ROLES,
+  type Role,
+  SECTIONS,
+  SOCIAL_LINKS,
+  type SectionId,
+  TECHNOLOGIES,
+  displayDomain,
+  isPlaceholderLink,
+  localize,
+} from './content'
+import { UI } from './copy'
+import {
+  type Direction,
+  HOME,
+  type Position,
+  canMove,
+  columnSize,
+  flowSize,
+  linearIndex,
+} from './grid'
+import { type Logo, type LogoKind, type SelectedLogo } from './logos'
+import { type Model } from './main'
+import { Message } from './message'
+import { ListenForPageInput } from './pageInput'
+import { ALL_PHOTOS, type Photo, photoFor } from './photos'
+import {
+  AppRoute,
+  SITE_ORIGIN,
+  positionToPath,
+  positionToRoute,
+  urlToRoute,
+} from './route'
+import { type TerminalLine, promptText } from './terminal'
+import { effectiveTheme } from './theme'
+
+type H = Html.H<Message>
+type Content = View.Content<Message>
+// One child: an element, text, or nothing.
+type Input = Content | string | null
+
+// The terminal's command line, for the Commands that focus it and place the
+// caret.
+export const TerminalInput = Html.ref('TerminalInput', 'input')
+
+// TEXT
+
+const DIRECTION_LABEL: Record<Direction, Localized> = {
+  Up: { fr: 'Page précédente', en: 'Previous page' },
+  Down: { fr: 'Page suivante', en: 'Next page' },
+  Left: { fr: 'Section précédente', en: 'Previous section' },
+  Right: { fr: 'Section suivante', en: 'Next section' },
+}
+
+const DIRECTION_GLYPH: Record<Direction, string> = {
+  Up: '↑',
+  Down: '↓',
+  Left: '←',
+  Right: '→',
+}
+
+// HELPERS
+
+const pad = (value: number): string => value.toString().padStart(2, '0')
+
+const eyebrow = (text: string, h: H): Content =>
+  h.p.class('eyebrow').children(text)
+
+// The active panel's title is the page's h1 (other panels are inert and
+// hidden). It takes focus after a move, so keyboard users keep their place.
+const panelTitle = (text: string, h: H): Content =>
+  h.h1
+    .class('panel-title mt-6')
+    .attr('tabindex', '-1')
+    .attr('data-panel-heading', '')
+    .children(text)
+
+// Visually hidden "(new tab)" note and decorative arrow for links that open a
+// new tab.
+const newTabHint = (language: Language, h: H): ReadonlyArray<Content> => [
+  h.span.attr('aria-hidden', 'true').children(' ↗'),
+  h.span.class('sr-only').children(` ${localize(language, UI.newTab)}`),
+]
+
+const lead = (text: string, h: H): Content =>
+  h.p.class('lead mt-6').children(text)
+
+// A plain click on a link to a page of the site moves through the grid and
+// replaces the URL, as every other move does, rather than letting the Router
+// push a history entry. A click with a modifier or another button is left to
+// the browser (a new tab or window).
+const internalLink = (route: AppRoute, h: H) =>
+  h.a
+    .attr('href', AppRoute.print(route))
+    .on(
+      'click',
+      ({ button, ctrl, meta, shift, alt }) =>
+        button === 0 && !ctrl && !meta && !shift && !alt
+          ? Message.ClickedLink({ route })
+          : undefined,
+      { preventDefault: true },
+    )
+
+const panelLink = (position: Position, h: H) =>
+  internalLink(positionToRoute(position), h)
+
+// BRAND
+
+type BrandSize = 'Header' | 'Hero'
+
+const BRAND_SIZE_CLASS: Record<BrandSize, string> = {
+  Header: 'brand-header',
+  Hero: 'brand-hero',
+}
+
+const brandAnimationClass = (typingCount: number): string =>
+  typingCount === 0
+    ? 'typing-initial'
+    : typingCount % 2 === 1
+      ? 'retype-a'
+      : 'retype-b'
+
+const brandView = (size: BrandSize, typingCount: number, h: H): Content =>
+  h.span
+    .class('brand', BRAND_SIZE_CLASS[size], brandAnimationClass(typingCount))
+    .children(
+      h.span
+        .class('brand-typed')
+        .children(
+          h.span.class('brand-name').children('hafeed'),
+          h.span.class('brand-dot').children('.'),
+          h.span.class('brand-tld').children('tech'),
+        ),
+      h.span.attr('aria-hidden', 'true').class('brand-cursor').children('_'),
+    )
+
+// NAME CARD
+
+// The name is a button: resting the mouse on it shows a card about how close
+// the first and last names are, gone as soon as the pointer leaves. Pressing
+// the name (keyboard, touch) shows it too; Escape or a press elsewhere closes
+// it. A kit `Popover` owns the timing, the ARIA, the focus and the placement;
+// the open state lives in the Model, so any move through the grid closes the
+// card.
+// The card is placed under the whole identity block (`NAME_CARD_ANCHOR`), not
+// under the name alone, so it never cuts through the headline below the name.
+const NAME_CARD_ANCHOR = 'identity'
+
+const nameCardView = (language: Language, isOpen: boolean, h: H): Content =>
+  Popover(h, {
+    props: {
+      open: isOpen,
+      id: 'name-card',
+      anchor: NAME_CARD_ANCHOR,
+      side: 'bottom',
+      align: 'start',
+      sideOffset: 12,
+      collisionPadding: 16,
+    },
+    onEmit: {
+      RequestedOpen: () => Message.RequestedOpenNameCard(),
+      RequestedClose: () => Message.RequestedCloseNameCard(),
+      Settled: () => undefined,
+    },
+    view: popover =>
+      // A wrapper around the paragraph: the card is a `<div>`, which a `<p>`
+      // can't contain.
+      h.div.children(
+        h.p.class('eyebrow text-ink').children(
+          popover
+            .trigger({
+              element: h.button.class('name-card-trigger'),
+              openOnHover: true,
+              // Gone as soon as the pointer leaves the name and the card.
+              // An unseen bridge (`.name-card::before`) spans the headline
+              // between the two, so no longer delay is needed to get across.
+              closeDelay: 50,
+            })
+            .children(
+              IDENTITY.name,
+              h.span
+                .class('sr-only')
+                .children(` (${localize(language, UI.aboutName)})`),
+            ),
+        ),
+        popover
+          .portal(h.div)
+          ?.children(
+            popover
+              .positioner(h.div)
+              .children(
+                popover
+                  .popup(h.div.class('name-card'))
+                  .children(
+                    popover
+                      .title(h.h2.class('name-card-title'))
+                      .children(localize(language, NAME_CARD.title)),
+                    h.p.class('name-card-formula').children(NAME_CARD.distance),
+                    popover
+                      .description(h.p.class('name-card-text'))
+                      .children(localize(language, NAME_CARD.body)),
+                  ),
+              ),
+          ),
+      ),
+  })
+
+// PANELS
+
+const homePanel = (
+  language: Language,
+  brandTypingCount: number,
+  isNameCardOpen: boolean,
+  h: H,
+): Content =>
+  h.div.class('w-full').children(
+    h.h1
+      .class('leading-none')
+      .attr('tabindex', '-1')
+      .attr('data-panel-heading', '')
+      .children(
+        h.button
+          .attr('type', 'button')
+          .on('click', Message.ClickedBrand())
+          .attr('title', localize(language, UI.replayBrand))
+          .class('brand-replay')
+          .children(brandView('Hero', brandTypingCount, h)),
+      ),
+    h.div
+      .id(NAME_CARD_ANCHOR)
+      .class('rule mt-10 grid gap-1 pt-5')
+      .children(
+        nameCardView(language, isNameCardOpen, h),
+        h.p.class('eyebrow').children(localize(language, IDENTITY.headline)),
+      ),
+    h.p
+      .class('lead mt-8 max-w-xl')
+      .children(localize(language, IDENTITY.pitch)),
+    h.div.class('mt-10 flex flex-wrap gap-3').children(
+      panelLink({ column: 1, row: 0 }, h)
+        .class('btn btn-primary')
+        .children(`${localize(language, UI.discover)} →`),
+      panelLink({ column: 5, row: 0 }, h)
+        .class('btn btn-ghost')
+        .children(localize(language, UI.contactMe)),
+    ),
+    h.p
+      .class('eyebrow mt-14 flex items-center gap-3')
+      .children(
+        h.span.attr('aria-hidden', 'true').class('scroll-cue').children('↓'),
+        localize(language, UI.scrollHint),
+      ),
+  )
+
+const rolesOverviewPanel = (language: Language, h: H): Content =>
+  h.div.class('w-full').children(
+    eyebrow(`02 / ${localize(language, UI.rolesEyebrow)}`, h),
+    panelTitle(localize(language, UI.rolesTitle), h),
+    lead(localize(language, UI.rolesLead), h),
+    h.ol.class('index-list mt-10').children(
+      Array.map(ROLES, (role, index) =>
+        h.li.key(role.id).children(
+          panelLink({ column: 1, row: index + 1 }, h)
+            .class('index-row')
+            .children(
+              h.span
+                .attr('aria-hidden', 'true')
+                .class('index-number')
+                .children(pad(index + 1)),
+              h.span
+                .class('index-text')
+                .children(
+                  h.span
+                    .class('index-title')
+                    .children(localize(language, role.title)),
+                  h.span
+                    .class('index-subtitle')
+                    .children(localize(language, role.promise)),
+                ),
+              h.span
+                .attr('aria-hidden', 'true')
+                .class('index-arrow')
+                .children('→'),
+            ),
+        ),
+      ),
+    ),
+  )
+
+const rolePanel = (
+  language: Language,
+  role: Role,
+  index: number,
+  h: H,
+): Content =>
+  h.div.class('w-full').children(
+    eyebrow(
+      `${pad(index + 1)} / ${pad(ROLES.length)} — ${localize(language, UI.rolesEyebrow)}`,
+      h,
+    ),
+    panelTitle(localize(language, role.title), h),
+    h.p
+      .class('mt-6 max-w-xl text-xl leading-snug text-pretty sm:text-2xl')
+      .children(localize(language, role.promise)),
+    h.h2.class('eyebrow mt-12').children(localize(language, UI.whatYouGet)),
+    h.ul
+      .class('rule-list mt-4')
+      .children(
+        Array.map(role.benefits, benefit => h.li(localize(language, benefit))),
+      ),
+    h.p.class('eyebrow mt-8').children(
+      pipe(
+        role.keywords,
+        Array.map(keyword => localize(language, keyword)),
+        Array.join(' — '),
+      ),
+    ),
+  )
+
+// LOGO CAROUSEL
+
+type CarouselItem = Readonly<{
+  id: string
+  name: string
+  maybeSector: Option.Option<Localized>
+  description: Localized
+  logo: Logo
+  url: string
+  // Shown beside the logo, unless the logo already spells the name out.
+  showName: boolean
+}>
+
+const technologyItems: ReadonlyArray<CarouselItem> = Array.map(
+  TECHNOLOGIES,
+  technology => ({
+    id: technology.id,
+    name: technology.name,
+    maybeSector: Option.none(),
+    description: technology.description,
+    logo: technology.logo,
+    url: technology.url,
+    // Wordmarks (Effect, Alchemy) already include the name.
+    showName: !technology.logo.isWordmark,
+  }),
+)
+
+const clientItems: ReadonlyArray<CarouselItem> = Array.map(CLIENTS, client => ({
+  id: client.id,
+  name: client.name,
+  maybeSector: Option.some(client.sector),
+  description: client.description,
+  logo: client.logo,
+  url: client.url,
+  showName: false,
+}))
+
+const logoMarkView = (logo: Logo, extraClass: string, h: H): Content =>
+  h.img
+    .attr('src', logo.src)
+    .attr('alt', '')
+    .class(
+      'logo-mark',
+      'logo-image',
+      logo.invertOnDark && 'invert-on-dark',
+      logo.keepTones && 'keep-tones',
+      extraClass,
+    )
+    .attr('decoding', 'async')
+
+const logoTileView = (
+  kind: LogoKind,
+  item: CarouselItem,
+  isClone: boolean,
+  h: H,
+): Content =>
+  h.button
+    .attr('type', 'button')
+    .on('click', Message.ClickedLogo({ kind, id: item.id }))
+    .attr('aria-label', item.name)
+    .attr('aria-haspopup', 'dialog')
+    .attr(
+      isClone ? 'data-logo-tile-clone' : 'data-logo-tile',
+      `${kind}-${item.id}`,
+    )
+    .class('logo-tile')
+    .attr('tabindex', isClone ? '-1' : undefined)
+    .children(
+      logoMarkView(item.logo, '', h),
+      item.showName &&
+        h.span
+          .attr('aria-hidden', 'true')
+          .class('logo-name')
+          .children(item.name),
+    )
+
+const carouselCopyView = (
+  kind: LogoKind,
+  items: ReadonlyArray<CarouselItem>,
+  isClone: boolean,
+  h: H,
+): Content =>
+  h.ul
+    .class('marquee-group', isClone && 'marquee-clone')
+    .attr('aria-hidden', isClone ? 'true' : undefined)
+    .children(
+      Array.map(items, item =>
+        h.li
+          .key(item.id)
+          .class('shrink-0')
+          .children(logoTileView(kind, item, isClone, h)),
+      ),
+    )
+
+const carouselControlsView = (
+  language: Language,
+  kind: LogoKind,
+  isCarouselPaused: boolean,
+  h: H,
+): Content =>
+  h.div
+    .attr('role', 'group')
+    .attr('aria-label', localize(language, UI.carouselControls))
+    .class('carousel-controls')
+    .children(
+      h.button
+        .attr('type', 'button')
+        .on('click', Message.ClickedCarouselPause())
+        .attr('title', localize(language, UI.pauseCarouselLabel))
+        .class('text-button carousel-toggle')
+        .children(
+          // Drawn icons: the ▶ / ❚❚ characters render tiny and uneven
+          // depending on the font.
+          h.svg
+            .attr('viewBox', '0 0 10 12')
+            .attr('aria-hidden', 'true')
+            .class('carousel-toggle-icon')
+            .children(
+              h.path.attr(
+                'd',
+                isCarouselPaused
+                  ? 'M1 0.5 L9.5 6 L1 11.5 Z'
+                  : 'M0.5 0.5 H3.5 V11.5 H0.5 Z M6.5 0.5 H9.5 V11.5 H6.5 Z',
+              ),
+            ),
+          localize(
+            language,
+            isCarouselPaused ? UI.playCarousel : UI.pauseCarousel,
+          ),
+        ),
+      h.div.class('arrows').children(
+        h.button
+          .attr('type', 'button')
+          .on(
+            'click',
+            Message.ClickedCarouselStep({ kind, direction: 'Previous' }),
+          )
+          .attr('aria-label', localize(language, UI.previousLogos))
+          .class('arrow arrow-sm')
+          .children('‹'),
+        h.button
+          .attr('type', 'button')
+          .on('click', Message.ClickedCarouselStep({ kind, direction: 'Next' }))
+          .attr('aria-label', localize(language, UI.nextLogos))
+          .class('arrow arrow-sm')
+          .children('›'),
+      ),
+    )
+
+const logoCarouselView = (
+  language: Language,
+  kind: LogoKind,
+  items: ReadonlyArray<CarouselItem>,
+  maybeSelectedLogo: Option.Option<SelectedLogo>,
+  isCarouselPaused: boolean,
+  h: H,
+): Content =>
+  h.div.class('mt-10').children(
+    h.div
+      .class('marquee')
+      .attr('data-carousel', kind)
+      .attr(
+        'data-paused',
+        Option.isSome(maybeSelectedLogo) || isCarouselPaused ? 'true' : 'false',
+      )
+      .onMount(RunLogoCarousel())
+      .children(
+        h.div
+          .class('marquee-track')
+          .children(
+            carouselCopyView(kind, items, false, h),
+            carouselCopyView(kind, items, true, h),
+          ),
+      ),
+    h.div
+      .class('carousel-footer')
+      .children(
+        h.p
+          .class('eyebrow carousel-hint')
+          .children(
+            h.span
+              .class('hint-hover')
+              .children(localize(language, UI.logoHintHover)),
+            h.span
+              .class('hint-touch')
+              .children(localize(language, UI.logoHintTouch)),
+          ),
+        carouselControlsView(language, kind, isCarouselPaused, h),
+      ),
+  )
+
+const itemsOfKind = (kind: LogoKind): ReadonlyArray<CarouselItem> =>
+  kind === 'Technology' ? technologyItems : clientItems
+
+// Lucide-style "external link" icon: an open box with an outgoing arrow.
+const externalLinkIcon = (h: H): Content =>
+  h.svg
+    .attr('viewBox', '0 0 24 24')
+    .attr('aria-hidden', 'true')
+    .class('external-link-icon')
+    .children(
+      h.path.attr('d', 'M15 3h6v6'),
+      h.path.attr('d', 'M10 14 21 3'),
+      h.path.attr(
+        'd',
+        'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6',
+      ),
+    )
+
+const officialSiteLinkView = (
+  language: Language,
+  item: CarouselItem,
+  h: H,
+): Content =>
+  h.div.class('mt-10 flex flex-col items-center gap-3').children(
+    h.p.class('eyebrow').children(localize(language, UI.officialSite)),
+    h.a
+      .attr('href', item.url)
+      .attr('target', '_blank')
+      .attr('rel', 'noopener noreferrer')
+      .attr(
+        'aria-label',
+        `${localize(language, UI.officialSiteOf)} ${item.name}, ${displayDomain(item.url)} ${localize(language, UI.newTab)}`,
+      )
+      .class('btn btn-ghost official-site-link')
+      .children(displayDomain(item.url), externalLinkIcon(h)),
+  )
+
+const logoOverlayView = (model: Model, h: H): Input =>
+  pipe(
+    model.maybeSelectedLogo,
+    Option.flatMap(selected =>
+      Array.findFirst(
+        itemsOfKind(selected.kind),
+        item => item.id === selected.id,
+      ),
+    ),
+    Option.match({
+      onNone: () => null,
+      onSome: item =>
+        h.div
+          .id('logo-overlay')
+          .attr('role', 'dialog')
+          .attr('aria-modal', 'true')
+          .attr('aria-labelledby', 'logo-overlay-title')
+          .attr('aria-describedby', 'logo-overlay-description')
+          .class('logo-overlay')
+          .children(
+            h.div
+              .attr('aria-hidden', 'true')
+              .class('logo-overlay-backdrop')
+              .on('click', Message.ClickedCloseLogoDetail()),
+            h.button
+              .id('logo-overlay-close')
+              .attr('type', 'button')
+              .on('click', Message.ClickedCloseLogoDetail())
+              .onMount(FocusOnMount())
+              .attr('aria-label', localize(model.language, UI.closeDetail))
+              .class('text-button logo-overlay-close')
+              .children(`${localize(model.language, UI.closeLabel)} ✕`),
+            h.div.class('logo-overlay-body').children(
+              h.div
+                .class('logo-overlay-mark')
+                .children(logoMarkView(item.logo, 'is-colored', h)),
+              h.p.class('eyebrow mt-12').children(
+                Option.match(item.maybeSector, {
+                  onNone: () => localize(model.language, UI.technologyEyebrow),
+                  onSome: sector => localize(model.language, sector),
+                }),
+              ),
+              h.h2
+                .id('logo-overlay-title')
+                .class('panel-title mt-4')
+                .children(item.name),
+              h.p
+                .id('logo-overlay-description')
+                .class('lead mt-6 max-w-2xl')
+                .children(localize(model.language, item.description)),
+              officialSiteLinkView(model.language, item, h),
+              h.p
+                .class('eyebrow hint-hover mt-12')
+                .children(localize(model.language, UI.escapeHint)),
+            ),
+          ),
+    }),
+  )
+
+const technologiesPanel = (
+  language: Language,
+  maybeSelectedLogo: Option.Option<SelectedLogo>,
+  isCarouselPaused: boolean,
+  h: H,
+): Content =>
+  h.div
+    .class('w-full')
+    .children(
+      eyebrow(`03 / ${localize(language, UI.stackEyebrow)}`, h),
+      panelTitle(localize(language, UI.stackTitle), h),
+      lead(localize(language, UI.stackLead), h),
+      logoCarouselView(
+        language,
+        'Technology',
+        technologyItems,
+        maybeSelectedLogo,
+        isCarouselPaused,
+        h,
+      ),
+    )
+
+const publicationsPanel = (language: Language, h: H): Content =>
+  h.div.class('w-full').children(
+    eyebrow(`04 / ${localize(language, UI.articlesEyebrow)}`, h),
+    panelTitle(localize(language, UI.publicationsTitle), h),
+    lead(localize(language, UI.publicationsLead), h),
+    h.ol.class('index-list mt-10').children(
+      Array.map(ARTICLES, (article, index) =>
+        h.li.key(article.slug).children(
+          panelLink(articlePosition(index), h)
+            .class('index-row')
+            .children(
+              h.span
+                .attr('aria-hidden', 'true')
+                .class('index-number')
+                .children(pad(index + 1)),
+              h.span
+                .class('index-text')
+                .children(
+                  h.span
+                    .class('index-title')
+                    .children(localize(language, article.title)),
+                  h.span
+                    .class('index-subtitle')
+                    .children(localize(language, article.summary)),
+                  h.span
+                    .class('eyebrow mt-3 block')
+                    .children(articleMeta(article, language)),
+                ),
+              h.span
+                .attr('aria-hidden', 'true')
+                .class('index-arrow')
+                .children('→'),
+            ),
+        ),
+      ),
+    ),
+  )
+
+const inlineView = (language: Language, inline: Inline, h: H): Input =>
+  Match.value(inline).pipe(
+    Match.tag('Text', ({ text }) => text),
+    Match.tag('Strong', ({ text }) => h.strong(text)),
+    Match.tag('Emphasis', ({ text }) => h.em(text)),
+    Match.tag('Link', ({ text, url }) =>
+      url.startsWith('http')
+        ? h.a
+            .attr('href', url)
+            .class('text-link')
+            .attr('target', '_blank')
+            .attr('rel', 'noopener')
+            .children(text, newTabHint(language, h))
+        : internalLink(urlToRoute(url), h)
+            .attr('href', url)
+            .class('text-link')
+            .children(text),
+    ),
+    Match.exhaustive,
+  )
+
+const inlinesView = (
+  language: Language,
+  inlines: ReadonlyArray<Inline>,
+  h: H,
+): ReadonlyArray<Input> =>
+  Array.map(inlines, inline => inlineView(language, inline, h))
+
+// Article headings sit under the panel's h1: `##` is h2, `###` is h3.
+const blockView = (language: Language, block: Block, h: H): Content =>
+  Match.value(block).pipe(
+    Match.tag('Heading', ({ level, inlines }) =>
+      level === 2
+        ? h.h2(inlinesView(language, inlines, h))
+        : h.h3(inlinesView(language, inlines, h)),
+    ),
+    Match.tag('Paragraph', ({ inlines }) =>
+      h.p(inlinesView(language, inlines, h)),
+    ),
+    Match.tag('Quote', ({ inlines }) =>
+      h.blockquote(h.p(inlinesView(language, inlines, h))),
+    ),
+    Match.tag('List', ({ ordered, items }) => {
+      const listItems = Array.map(items, item =>
+        h.li(inlinesView(language, item, h)),
+      )
+      return ordered ? h.ol(listItems) : h.ul(listItems)
+    }),
+    Match.exhaustive,
+  )
+
+const articlePanel = (
+  language: Language,
+  article: Article,
+  index: number,
+  banner: Input,
+  h: H,
+): Content =>
+  h.article.class('w-full').children(
+    eyebrow(
+      // A lone article is not numbered: "01 / 01" says nothing.
+      `${ARTICLES.length > 1 ? `${pad(index + 1)} / ${pad(ARTICLES.length)} — ` : ''}${localize(language, UI.articlesEyebrow)} · ${articleMeta(article, language)}`,
+      h,
+    ),
+    panelTitle(localize(language, article.title), h),
+    banner,
+    lead(localize(language, article.summary), h),
+    h.div
+      .class('prose mt-10')
+      .children(
+        Array.map(articleBlocks(article, language), block =>
+          blockView(language, block, h),
+        ),
+      ),
+    h.div.class('rule mt-12 flex flex-wrap items-center gap-3 pt-6').children(
+      panelLink({ column: ARTICLES_COLUMN, row: 0 }, h)
+        .class('btn btn-ghost')
+        .children(`← ${localize(language, UI.allArticles)}`),
+      panelLink({ column: 5, row: 0 }, h)
+        .class('btn btn-primary')
+        .children(localize(language, UI.contactMe)),
+    ),
+  )
+
+const clientsPanel = (
+  language: Language,
+  maybeSelectedLogo: Option.Option<SelectedLogo>,
+  isCarouselPaused: boolean,
+  h: H,
+): Content =>
+  h.div.class('w-full').children(
+    eyebrow(
+      `05 / ${pipe(
+        Array.get(SECTIONS, 4),
+        Option.map(section => localize(language, section.label)),
+        Option.getOrElse(() => ''),
+      )}`,
+      h,
+    ),
+    panelTitle(localize(language, UI.clientsTitle), h),
+    lead(localize(language, UI.clientsLead), h),
+    logoCarouselView(
+      language,
+      'Client',
+      clientItems,
+      maybeSelectedLogo,
+      isCarouselPaused,
+      h,
+    ),
+  )
+
+const photoCreditsView = (language: Language, h: H): Content =>
+  h.details.class('photo-credits').children(
+    h.summary
+      .class('eyebrow w-fit')
+      .children(localize(language, UI.photoCredits)),
+    h.p
+      .class('mt-3 text-xs text-ink')
+      .children(localize(language, UI.photoCreditsIntro)),
+    h.figure
+      .class('credits-quote')
+      .children(
+        h.blockquote
+          .attr('lang', 'fr')
+          .children(
+            h.p(`« ${localize(language, UI.parisQuote)} »`),
+            language === 'en' &&
+              h.p
+                .attr('lang', 'en')
+                .class('credits-quote-translation')
+                .children(localize(language, UI.parisQuoteTranslation)),
+          ),
+        h.figcaption.class('eyebrow mt-2').children('— Victor Hugo'),
+      ),
+    h.ul
+      .class('mt-3 grid gap-2 text-xs text-muted sm:grid-cols-2 sm:gap-x-6')
+      .children(
+        Array.map(ALL_PHOTOS, photo =>
+          h.li.key(photo.sourceUrl).children(
+            h.a
+              .attr('href', photo.sourceUrl)
+              .attr('target', '_blank')
+              .attr('rel', 'noopener')
+              .class('text-link')
+              .children(
+                `${localize(language, photo.place)} — ${photo.author}, ${photo.license}`,
+                h.span
+                  .class('sr-only')
+                  .children(` ${localize(language, UI.newTab)}`),
+              ),
+          ),
+        ),
+      ),
+  )
+
+const contactPanel = (language: Language, h: H): Content =>
+  h.div.class('flex w-full flex-col gap-14').children(
+    h.div(
+      eyebrow('06 / Contact', h),
+      panelTitle(localize(language, UI.contactTitle), h),
+      lead(localize(language, UI.contactLead), h),
+      h.a
+        .attr('href', `mailto:${IDENTITY.email}`)
+        .class(
+          'text-link mt-10 inline-block text-2xl font-medium tracking-[-0.02em] sm:text-4xl',
+        )
+        .children(IDENTITY.email),
+      h.ul.class('mt-8 flex flex-wrap gap-3').children(
+        Array.map(SOCIAL_LINKS, link =>
+          h.li(
+            h.a
+              .attr('href', link.url)
+              .attr('target', '_blank')
+              .attr(
+                'rel',
+                isPlaceholderLink(link.url) ? 'noopener' : 'me noopener',
+              )
+              .class('btn btn-ghost')
+              .children(link.label, newTabHint(language, h)),
+          ),
+        ),
+      ),
+    ),
+    h.div
+      .class(
+        'rule eyebrow flex flex-col gap-3 pt-5 sm:flex-row sm:items-center sm:justify-between',
+      )
+      .children(
+        h.span(`© ${__BUILD_YEAR__} ${IDENTITY.name}`),
+        panelLink(HOME, h)
+          .class('text-link w-fit text-ink')
+          .children(`${localize(language, UI.top)} ↑`),
+      ),
+    photoCreditsView(language, h),
+  )
+
+const panelContent = (
+  language: Language,
+  maybeSelectedLogo: Option.Option<SelectedLogo>,
+  isCarouselPaused: boolean,
+  brandTypingCount: number,
+  isNameCardOpen: boolean,
+  sectionId: SectionId,
+  row: number,
+  articleBanner: Input,
+  h: H,
+): Content =>
+  Match.value(sectionId).pipe(
+    Match.when('home', () =>
+      homePanel(language, brandTypingCount, isNameCardOpen, h),
+    ),
+    Match.when('roles', () =>
+      pipe(
+        Array.get(ROLES, row - 1),
+        Option.match({
+          onNone: () => rolesOverviewPanel(language, h),
+          onSome: role => rolePanel(language, role, row - 1, h),
+        }),
+      ),
+    ),
+    Match.when('stack', () =>
+      technologiesPanel(language, maybeSelectedLogo, isCarouselPaused, h),
+    ),
+    Match.when('publications', () =>
+      pipe(
+        Array.get(ARTICLES, row - 1),
+        Option.match({
+          onNone: () => publicationsPanel(language, h),
+          onSome: article =>
+            articlePanel(language, article, row - 1, articleBanner, h),
+        }),
+      ),
+    ),
+    Match.when('clients', () =>
+      clientsPanel(language, maybeSelectedLogo, isCarouselPaused, h),
+    ),
+    Match.when('contact', () => contactPanel(language, h)),
+    Match.exhaustive,
+  )
+
+const panelLabel = (language: Language, column: number, row: number): string =>
+  pipe(
+    Array.get(SECTIONS, column),
+    Option.map(section => {
+      const sectionLabel = localize(language, section.label)
+      const rowTitle =
+        section.id === 'roles'
+          ? Option.map(Array.get(ROLES, row - 1), role => role.title)
+          : section.id === 'publications'
+            ? Option.map(Array.get(ARTICLES, row - 1), article => article.title)
+            : Option.none()
+      return Option.match(rowTitle, {
+        onNone: () => sectionLabel,
+        onSome: title => localize(language, title),
+      })
+    }),
+    Option.getOrElse(() => IDENTITY.domain),
+  )
+
+// PHOTO
+
+const isNear = (position: Position, column: number, row: number): boolean =>
+  Math.abs(position.column - column) + Math.abs(position.row - row) <= 1
+
+type FigureLayout = 'Side' | 'Banner'
+
+const FIGURE_CLASS: Record<FigureLayout, string> = {
+  Side: 'panel-figure',
+  Banner: 'article-banner',
+}
+
+const figureView = (
+  language: Language,
+  photo: Photo,
+  layout: FigureLayout,
+  isHome: boolean,
+  isNearActive: boolean,
+  h: H,
+): Content =>
+  h.figure.class(FIGURE_CLASS[layout]).children(
+    h.img
+      .attr('src', photo.url)
+      // The caption right below names the place.
+      .attr('alt', '')
+      .class('panel-photo')
+      .style({ objectPosition: photo.focus })
+      .attr('loading', isHome || isNearActive ? 'eager' : 'lazy')
+      .attr('decoding', 'async')
+      .attr('fetchpriority', isHome ? 'high' : 'auto')
+      .attr('referrerpolicy', 'no-referrer'),
+    h.figcaption
+      .class('panel-caption')
+      .children(
+        h.a
+          .attr('href', photo.sourceUrl)
+          .attr('target', '_blank')
+          .attr('rel', 'noopener')
+          .children(localize(language, photo.place), newTabHint(language, h)),
+      ),
+  )
+
+// GRID
+
+const shownRow = (position: Position, column: number): number =>
+  column < position.column
+    ? flowSize(column) - 1
+    : column === position.column
+      ? position.row
+      : 0
+
+const panelView = (
+  model: Model,
+  sectionId: SectionId,
+  column: number,
+  row: number,
+  h: H,
+): Content => {
+  const isActive =
+    model.position.column === column && model.position.row === row
+  const maybeArticle = articleAt({ column, row })
+  const isReading = Option.isSome(maybeArticle)
+  const maybeFigure = (layout: FigureLayout): Input =>
+    Option.match(photoFor(column, row), {
+      onNone: () => null,
+      onSome: photo =>
+        figureView(
+          model.language,
+          photo,
+          layout,
+          column === 0,
+          isNear(model.position, column, row),
+          h,
+        ),
+    })
+  return h.section
+    .key(`${column}-${row}`)
+    .class(
+      isReading
+        ? 'panel is-reading'
+        : linearIndex({ column, row }) % 2 === 1
+          ? 'panel is-flipped'
+          : 'panel',
+    )
+    .attr('aria-label', panelLabel(model.language, column, row))
+    .attr('aria-hidden', `${!isActive}`)
+    .attr('inert', isActive ? undefined : '')
+    .attr('data-active', isActive ? 'true' : 'false')
+    .children(
+      h.div
+        .attr('data-panel-scroll', '')
+        .attr(
+          'data-reading',
+          Option.match(maybeArticle, {
+            onNone: () => undefined,
+            onSome: article => article.slug,
+          }),
+        )
+        .class('panel-scroll')
+        .children(
+          h.div
+            .class('panel-body')
+            .children(
+              panelContent(
+                model.language,
+                model.maybeSelectedLogo,
+                model.isCarouselPaused,
+                model.brandTypingCount,
+                model.isNameCardOpen,
+                sectionId,
+                row,
+                isReading ? maybeFigure('Banner') : null,
+                h,
+              ),
+            ),
+        ),
+      isReading ? null : maybeFigure('Side'),
+    )
+}
+
+const columnView = (
+  model: Model,
+  sectionId: SectionId,
+  column: number,
+  h: H,
+): Content =>
+  h.div
+    .key(sectionId)
+    .class('column')
+    .style({
+      left: `${column * 100}vw`,
+      transform: `translate3d(0, calc(${-shownRow(model.position, column)} * var(--panel-h)), 0)`,
+    })
+    .children(
+      Array.makeBy(columnSize(column), row =>
+        panelView(model, sectionId, column, row, h),
+      ),
+    )
+
+const trackView = (model: Model, h: H): Content =>
+  h.div
+    .class('track')
+    .style({
+      transform: `translate3d(${-model.position.column * 100}vw, 0, 0)`,
+    })
+    .children(
+      Array.map(SECTIONS, (section, column) =>
+        columnView(model, section.id, column, h),
+      ),
+    )
+
+// CHROME
+
+const themeToggleView = (model: Model, h: H): Content => {
+  const isDark =
+    effectiveTheme(model.themePreference, model.systemTheme) === 'Dark'
+  return h.button
+    .attr('type', 'button')
+    .on('click', Message.ClickedThemeToggle())
+    .attr(
+      'aria-label',
+      localize(model.language, isDark ? UI.switchToLight : UI.switchToDark),
+    )
+    .class('text-button')
+    .children(localize(model.language, isDark ? UI.lightLabel : UI.darkLabel))
+}
+
+const languageToggleView = (model: Model, h: H): Content =>
+  h.button
+    .attr('type', 'button')
+    .on('click', Message.ClickedLanguageToggle())
+    .class('text-button')
+    .children(
+      h.span
+        .class(model.language === 'fr' ? 'text-ink' : 'text-muted')
+        .children('FR'),
+      h.span.attr('aria-hidden', 'true').class('text-muted').children(' / '),
+      h.span
+        .class(model.language === 'en' ? 'text-ink' : 'text-muted')
+        .children('EN'),
+      h.span
+        .class('sr-only')
+        .attr('lang', model.language === 'fr' ? 'en' : 'fr')
+        .children(` — ${localize(model.language, UI.switchLanguage)}`),
+    )
+
+const headerView = (model: Model, h: H): Content =>
+  h.header.class('bar bar-top').children(
+    h.button
+      .attr('type', 'button')
+      .on('click', Message.ClickedBrand())
+      .class('brand-home')
+      .attr('aria-label', localize(model.language, UI.homeLink))
+      .children(brandView('Header', model.brandTypingCount, h)),
+    h.div
+      .class('flex items-center gap-1 sm:gap-4')
+      .children(languageToggleView(model, h), themeToggleView(model, h)),
+  )
+
+// Keyed by the current section so the centring mount runs again on change.
+const sectionLinksView = (model: Model, h: H): Content =>
+  h.nav
+    .key(`section-nav-${model.page}-${model.position.column}`)
+    .attr('aria-label', localize(model.language, UI.sections))
+    .class('section-nav')
+    .onMount(CenterCurrentSection())
+    .children(
+      h.ol.class('flex items-center gap-5 sm:gap-7').children(
+        Array.map(SECTIONS, (section, column) => {
+          const isCurrent =
+            model.page === 'Grid' && model.position.column === column
+          return h.li
+            .key(section.id)
+            .class('shrink-0')
+            .children(
+              panelLink({ column, row: 0 }, h)
+                .class('section-nav-item', isCurrent && 'is-current')
+                .attr('aria-current', isCurrent ? 'true' : 'false')
+                .children(localize(model.language, section.label)),
+            )
+        }),
+      ),
+    )
+
+const pageIndexView = (model: Model, h: H): Input => {
+  const size = flowSize(model.position.column)
+  return size <= 1
+    ? null
+    : h.nav
+        .attr('aria-label', localize(model.language, UI.panels))
+        .class('page-index')
+        .children(
+          h.ol.class('flex items-center gap-3').children(
+            Array.makeBy(size, row => {
+              const isCurrent = model.position.row === row
+              return h.li.key(`${model.position.column}-${row}`).children(
+                panelLink({ column: model.position.column, row }, h)
+                  .class('page-index-item', isCurrent && 'is-current')
+                  .attr('aria-current', isCurrent ? 'true' : 'false')
+                  .attr(
+                    'aria-label',
+                    `${localize(model.language, UI.pageOf)} ${row + 1} ${localize(model.language, UI.of)} ${size}`,
+                  )
+                  .children(pad(row + 1)),
+              )
+            }),
+          ),
+        )
+}
+
+const DIRECTIONS: ReadonlyArray<Direction> = ['Left', 'Up', 'Down', 'Right']
+
+const arrowsView = (model: Model, h: H): Content =>
+  h.div.class('arrows').children(
+    Array.map(DIRECTIONS, direction =>
+      h.button
+        .key(`arrow-${direction}`)
+        .attr('type', 'button')
+        .on('click', Message.ClickedArrow({ direction }))
+        .attr(
+          'aria-label',
+          localize(model.language, DIRECTION_LABEL[direction]),
+        )
+        // aria-disabled rather than disabled: a focused arrow keeps focus at
+        // the edge of the grid.
+        .attr('aria-disabled', `${!canMove(model.position, direction)}`)
+        .class('arrow')
+        .children(DIRECTION_GLYPH[direction]),
+    ),
+  )
+
+// ARTICLE READING BAR
+
+const articleNeighbourLink = (
+  language: Language,
+  index: number,
+  direction: 'Previous' | 'Next',
+  h: H,
+): Input =>
+  Option.match(Array.get(ARTICLES, index), {
+    onNone: () => null,
+    onSome: article => {
+      const title = localize(language, article.title)
+      const label = localize(
+        language,
+        direction === 'Previous' ? UI.previousArticle : UI.nextArticle,
+      )
+      const short = localize(
+        language,
+        direction === 'Previous' ? UI.previousShortFull : UI.nextShortFull,
+      )
+      return panelLink(articlePosition(index), h)
+        .class(`reading-neighbour is-${direction.toLowerCase()}`)
+        .attr('title', title)
+        .attr('aria-label', `${label} : ${title}`)
+        .children(
+          direction === 'Previous'
+            ? [
+                h.span.attr('aria-hidden', 'true').children('←'),
+                h.span.class('reading-neighbour-title').children(title),
+                h.span.class('reading-neighbour-short').children(short),
+              ]
+            : [
+                h.span.class('reading-neighbour-title').children(title),
+                h.span.class('reading-neighbour-short').children(short),
+                h.span.attr('aria-hidden', 'true').children('→'),
+              ],
+        )
+    },
+  })
+
+const readingBarView = (
+  model: Model,
+  article: Article,
+  index: number,
+  h: H,
+): Content =>
+  h.div.class('bar bar-bottom is-reading').children(
+    h.span
+      .class('reading-progress')
+      // The time left next to it says the same; a live progressbar would
+      // make screen readers beep on every scroll step.
+      .attr('aria-hidden', 'true')
+      .attr('role', 'progressbar')
+      .attr('aria-label', localize(model.language, UI.readingProgress))
+      .attr('aria-valuemin', '0')
+      .attr('aria-valuemax', '100')
+      .attr('aria-valuenow', `${model.readingProgress}`)
+      .style({ '--reading-progress': `${model.readingProgress / 100}` }),
+    panelLink({ column: ARTICLES_COLUMN, row: 0 }, h)
+      .class('reading-back')
+      .children(`← ${localize(model.language, UI.articlesEyebrow)}`),
+    h.p
+      .class('reading-status')
+      .children(
+        h.span
+          .class('reading-title')
+          .children(localize(model.language, article.title)),
+        h.span
+          .class('reading-remaining')
+          .children(
+            remainingLabel(article, model.readingProgress, model.language),
+          ),
+      ),
+    h.div.class('bar-end').children(
+      // No empty landmark when the article has no neighbour.
+      ARTICLES.length > 1
+        ? h.nav
+            .class('reading-neighbours')
+            .attr('aria-label', localize(model.language, UI.articlesEyebrow))
+            .children(
+              articleNeighbourLink(model.language, index - 1, 'Previous', h),
+              articleNeighbourLink(model.language, index + 1, 'Next', h),
+            )
+        : null,
+      arrowsView(model, h),
+    ),
+  )
+
+const defaultBottomBarView = (model: Model, h: H): Content =>
+  h.div
+    .class('bar bar-bottom bar-sections')
+    .children(
+      h.p
+        .class('bar-counter')
+        .children(
+          `${pad(model.position.column + 1)} / ${pad(SECTIONS.length)}`,
+        ),
+      sectionLinksView(model, h),
+      h.div
+        .class('bar-end')
+        .children(pageIndexView(model, h), arrowsView(model, h)),
+    )
+
+const bottomBarView = (model: Model, h: H): Content =>
+  Option.match(articleAt(model.position), {
+    onSome: article =>
+      readingBarView(model, article, model.position.row - 1, h),
+    onNone: () => defaultBottomBarView(model, h),
+  })
+
+// TERMINAL (easter egg, see src/terminal.ts)
+
+// Ctrl+C copies when text is selected (in the field or the output), and
+// only interrupts the line otherwise, as in a real terminal emulator. The
+// key's payload has the field's selection; the output's is the page's.
+const hasPageSelection = (): boolean =>
+  (globalThis.getSelection?.()?.toString() ?? '') !== ''
+
+const terminalKeyMessage = ({
+  key,
+  ctrl,
+  selectionStart,
+  selectionEnd,
+}: Html.KeyPayload): Message | undefined =>
+  ['Enter', 'Tab', 'ArrowUp', 'ArrowDown', 'Escape'].includes(key) ||
+  (ctrl &&
+    (key.toLowerCase() === 'l' ||
+      (key.toLowerCase() === 'c' &&
+        selectionStart === selectionEnd &&
+        !hasPageSelection())))
+    ? Message.PressedTerminalKey({ key, ctrlKey: ctrl })
+    : undefined
+
+const terminalLineView = (terminalLine: TerminalLine, h: H): Content =>
+  h.div
+    .class(`terminal-line is-${terminalLine.kind.toLowerCase()}`)
+    .children(terminalLine.text === '' ? ' ' : terminalLine.text)
+
+const terminalView = (model: Model, h: H): Input =>
+  Option.match(model.maybeTerminal, {
+    onNone: () => null,
+    onSome: session =>
+      h.div
+        .id('terminal')
+        .attr('role', 'dialog')
+        .attr('aria-modal', 'true')
+        .attr('aria-labelledby', 'terminal-title')
+        .class('terminal')
+        .children(
+          h.div.class('terminal-bar').children(
+            h.p
+              .id('terminal-title')
+              .class('terminal-title')
+              .children(`${localize(model.language, UI.terminalLabel)} — hsh`),
+            h.button
+              .attr('type', 'button')
+              .on('click', Message.ClickedTerminalClose())
+              .attr('aria-label', localize(model.language, UI.terminalClose))
+              .class('terminal-close')
+              .children('exit ✕'),
+          ),
+          h.div
+            .attr('data-terminal-screen', '')
+            .class('terminal-screen')
+            .on('click', Message.ClickedTerminalScreen())
+            .children(
+              h.div
+                .attr('role', 'log')
+                .class('terminal-log')
+                .children(
+                  Array.map(session.lines, terminalLine =>
+                    terminalLineView(terminalLine, h),
+                  ),
+                ),
+              h.div.class('terminal-prompt').children(
+                h.label
+                  .attr('for', 'terminal-input')
+                  .class('terminal-prompt-text')
+                  .children(
+                    h.span
+                      .class('sr-only')
+                      .children(localize(model.language, UI.terminalInput)),
+                    h.span
+                      .attr('aria-hidden', 'true')
+                      .children(promptText(session.cwd)),
+                  ),
+                h.input
+                  .id('terminal-input')
+                  .ref(TerminalInput)
+                  .attr('type', 'text')
+                  .class('terminal-input')
+                  .value(session.input)
+                  .attr('autocomplete', 'off')
+                  .attr('spellcheck', 'false')
+                  .attr('autocapitalize', 'off')
+                  .on('input', ({ value }) =>
+                    Message.ChangedTerminalInput({ value }),
+                  )
+                  .on('keydown', terminalKeyMessage, { preventDefault: true })
+                  .onMount(FocusOnMount()),
+              ),
+            ),
+        ),
+  })
+
+// NOT FOUND
+
+const notFoundView = (language: Language, h: H): Content =>
+  h.section
+    .class('not-found')
+    .attr('aria-labelledby', 'not-found-title')
+    // Scrolls on short screens; the wheel handler leaves such areas alone.
+    .attr('data-panel-scroll', '')
+    .children(
+      h.div.class('not-found-body').children(
+        h.p.attr('aria-hidden', 'true').class('not-found-code').children('404'),
+        eyebrow(localize(language, UI.notFoundEyebrow), h),
+        h.h1
+          .id('not-found-title')
+          .attr('tabindex', '-1')
+          .class('panel-title mt-6')
+          .children(localize(language, UI.notFoundTitle)),
+        lead(localize(language, UI.notFoundLead), h),
+        h.p
+          .class('eyebrow mt-6 normal-case tracking-normal')
+          .children(localize(language, UI.terminalHint)),
+        h.div.class('mt-10 flex flex-wrap gap-3').children(
+          panelLink(HOME, h)
+            .class('btn btn-primary')
+            .children(`${localize(language, UI.backHome)} →`),
+          panelLink({ column: 1, row: 0 }, h)
+            .class('btn btn-ghost')
+            .children(localize(language, UI.rolesEyebrow)),
+          panelLink({ column: 5, row: 0 }, h)
+            .class('btn btn-ghost')
+            .children(localize(language, UI.contactMe)),
+        ),
+      ),
+    )
+
+const notFoundBottomBarView = (model: Model, h: H): Content =>
+  h.div.class('bar bar-bottom').children(sectionLinksView(model, h))
+
+// DOCUMENT
+
+export const documentTitle = (model: Model): string =>
+  model.page === 'NotFound'
+    ? `${localize(model.language, UI.notFoundDocumentTitle)} — ${IDENTITY.domain}`
+    : model.position.column === 0
+      ? `${IDENTITY.domain} — ${localize(model.language, IDENTITY.headline)}`
+      : `${panelLabel(model.language, model.position.column, model.position.row)} — ${IDENTITY.domain}`
+
+// The 404 page has no canonical URL: it stands for any unknown path.
+export const canonicalUrl = (model: Model): Option.Option<string> =>
+  model.page === 'NotFound'
+    ? Option.none()
+    : Option.some(`${SITE_ORIGIN}${positionToPath(model.position)}`)
+
+// VIEW
+
+export const view = (h: H, model: Model): Content => {
+  const isOverlayOpen =
+    Option.isSome(model.maybeSelectedLogo) || Option.isSome(model.maybeTerminal)
+  return h.div
+    .class('viewport')
+    .onMount(ListenForPageInput())
+    .children(
+      h.div
+        .class('app-contents')
+        .attr('inert', isOverlayOpen ? '' : undefined)
+        .attr('aria-hidden', `${isOverlayOpen}`)
+        .children(
+          // A button, not an anchor: the Router would take over `#content`.
+          h.button
+            .attr('type', 'button')
+            .on('click', Message.ClickedSkipToContent())
+            .class('skip-link')
+            .children(localize(model.language, UI.skipToContent)),
+          headerView(model, h),
+          h.main
+            .id('content')
+            .attr('tabindex', '-1')
+            .class('content')
+            .children(
+              model.page === 'NotFound'
+                ? notFoundView(model.language, h)
+                : trackView(model, h),
+            ),
+          model.page === 'NotFound'
+            ? notFoundBottomBarView(model, h)
+            : bottomBarView(model, h),
+          h.p
+            .attr('aria-live', 'polite')
+            .class('sr-only')
+            .children(
+              model.page === 'NotFound'
+                ? localize(model.language, UI.notFoundDocumentTitle)
+                : panelLabel(
+                    model.language,
+                    model.position.column,
+                    model.position.row,
+                  ),
+            ),
+        ),
+      logoOverlayView(model, h),
+      terminalView(model, h),
+    )
+}

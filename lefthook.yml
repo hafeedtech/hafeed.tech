@@ -1,0 +1,24 @@
+commit-msg:
+  jobs:
+    - name: committed
+      run: committed --commit-file {1}
+      skip:
+        - merge
+    - name: no-signature
+      script: no-signature.sh
+      runner: sh
+    - name: no-llm
+      script: no-llm.sh
+      runner: sh
+    - name: private-email
+      script: private-email.sh
+      runner: sh
+
+# The same checks on everything about to be pushed: a commit made with
+# `--no-verify` does not get out.
+pre-push:
+  jobs:
+    - name: check-commits
+      script: check-commits.sh
+      runner: sh
+      use_stdin: true
