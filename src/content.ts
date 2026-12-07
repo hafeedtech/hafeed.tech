@@ -55,16 +55,19 @@ export type SocialLink = Readonly<{
   url: string
 }>
 
-// TODO: renseigner les vraies URL (voir TODO.md).
 export const SOCIAL_LINKS: ReadonlyArray<SocialLink> = [
   {
     id: 'linkedin',
     label: 'LinkedIn',
-    url: 'https://www.linkedin.com/in/TODO',
+    url: 'https://www.linkedin.com/in/hafid-hafidi/',
   },
-  { id: 'github', label: 'GitHub', url: 'https://github.com/TODO' },
-  { id: 'x', label: 'X', url: 'https://x.com/TODO' },
-  { id: 'bluesky', label: 'Bluesky', url: 'https://bsky.app/profile/TODO' },
+  { id: 'github', label: 'GitHub', url: 'https://github.com/hafeedtech' },
+  { id: 'x', label: 'X', url: 'https://x.com/hafeedtech_' },
+  {
+    id: 'bluesky',
+    label: 'Bluesky',
+    url: 'https://bsky.app/profile/hafeedtech.bsky.social',
+  },
 ]
 
 // "https://www.kering.com/" → "kering.com", for display.

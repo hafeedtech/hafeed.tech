@@ -215,15 +215,13 @@ describe('view', () => {
         position: { column: 5, row: 0 },
       })
       carouselsMounted(s)
+      // Every profile is filled in, so each link claims it with rel="me".
       SOCIAL_LINKS.forEach(link => {
-        s.expect(
-          role('link', { name: `${link.label} (nouvel onglet)` }),
-        ).toHaveAttribute('href', link.url)
+        s.expect(role('link', { name: `${link.label} (nouvel onglet)` }))
+          .toHaveAttribute('href', link.url)
+          .expect(role('link', { name: `${link.label} (nouvel onglet)` }))
+          .toHaveAttribute('rel', 'me noopener')
       })
-      // Placeholder (TODO) profiles do not claim rel="me".
-      s.expect(
-        role('link', { name: 'Bluesky (nouvel onglet)' }),
-      ).toHaveAttribute('rel', 'noopener')
     }),
   )
 
