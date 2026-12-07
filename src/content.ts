@@ -697,7 +697,7 @@ export type Article = Readonly<{
   body: Localized
 }>
 
-// TODO: relire et personnaliser les articles, ajuster les dates (voir TODO.md).
+// TODO: relire et personnaliser les articles, ajuster les dates.
 export const ARTICLES: ReadonlyArray<Article> = [
   {
     slug: 'generative-ai-without-the-hype',
