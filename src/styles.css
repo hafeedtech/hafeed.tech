@@ -1494,8 +1494,6 @@ body {
 
   .brand-typed {
     display: inline-block;
-    overflow: hidden;
-    width: 11ch;
     text-align: left;
     white-space: nowrap;
   }
@@ -1512,10 +1510,9 @@ body {
     transition: color 300ms;
   }
 
-  /* The cursor blinks 3 times after each typing, then stays still and visible:
-     automatic blinking stops within 5 s (WCAG 2.2.2 Pause, Stop, Hide). */
+  /* Offset by `left` while typing: a percentage of the brand's width. */
   .brand-cursor {
-    animation: brand-blink 1s step-end 3;
+    position: relative;
   }
 
   .brand-header {
@@ -1526,18 +1523,6 @@ body {
     .brand-header {
       font-size: 1.1rem;
     }
-  }
-
-  .brand-header.typing-initial .brand-typed {
-    animation: brand-typing 1s steps(11, end) 0.2s both;
-  }
-
-  .brand-header.retype-a .brand-typed {
-    animation: brand-retype-a 1.9s both;
-  }
-
-  .brand-header.retype-b .brand-typed {
-    animation: brand-retype-b 1.9s both;
   }
 
   .brand-hero {
@@ -1551,54 +1536,48 @@ body {
     }
   }
 
-  .panel[data-active='true'] .brand-hero.typing-initial .brand-typed {
-    animation: brand-typing 1.3s steps(11, end) 0.35s both;
+  /* TYPING
+     The name keeps its full width: a clip reveals it letter by letter while
+     the cursor is pulled back by as many letters. Both are percentages, of
+     the name for the clip and of the brand (12 letters, cursor included) for
+     the cursor, so they hold whatever font is showing. Do not go back to
+     animating a width in `ch`: Safari resolves it once, with the fallback
+     font, and after the web font arrives the last letter stays clipped.
+     The header and the home page share these rules, and their classes change
+     in the same render: the two are always in step. Keep one set of timings,
+     and do not make the home page's depend on its panel being active. */
+
+  .brand.typing-initial .brand-typed {
+    animation: brand-typing 1.1s steps(11, end) 0.3s both;
   }
 
-  .panel[data-active='true'] .brand-hero.retype-a .brand-typed {
+  .brand.retype-a .brand-typed {
     animation: brand-retype-a 1.9s both;
   }
 
-  .panel[data-active='true'] .brand-hero.retype-b .brand-typed {
+  .brand.retype-b .brand-typed {
     animation: brand-retype-b 1.9s both;
   }
 
-  .brand-header.typing-initial .brand-cursor {
+  /* The cursor blinks 3 times after each typing, then stays still and visible:
+     automatic blinking stops within 5 s (WCAG 2.2.2 Pause, Stop, Hide). */
+  .brand.typing-initial .brand-cursor {
     animation:
-      brand-cursor-type 1s 0.2s both,
-      brand-blink 1s step-end 1.2s 3;
+      brand-cursor-move 1.1s steps(11, end) 0.3s both,
+      brand-cursor-type 1.1s 0.3s both,
+      brand-blink 1s step-end 1.4s 3;
   }
 
-  .brand-header.retype-a .brand-cursor {
+  .brand.retype-a .brand-cursor {
     animation:
+      brand-cursor-move-a 1.9s both,
       brand-cursor-retype-a 1.9s both,
       brand-blink-a 1s step-end 1.9s 3;
   }
 
-  .brand-header.retype-b .brand-cursor {
+  .brand.retype-b .brand-cursor {
     animation:
-      brand-cursor-retype-b 1.9s both,
-      brand-blink-b 1s step-end 1.9s 3;
-  }
-
-  .panel[data-active='false'] .brand-hero .brand-cursor {
-    animation: none;
-  }
-
-  .panel[data-active='true'] .brand-hero.typing-initial .brand-cursor {
-    animation:
-      brand-cursor-type 1.3s 0.35s both,
-      brand-blink 1s step-end 1.65s 3;
-  }
-
-  .panel[data-active='true'] .brand-hero.retype-a .brand-cursor {
-    animation:
-      brand-cursor-retype-a 1.9s both,
-      brand-blink-a 1s step-end 1.9s 3;
-  }
-
-  .panel[data-active='true'] .brand-hero.retype-b .brand-cursor {
-    animation:
+      brand-cursor-move-b 1.9s both,
       brand-cursor-retype-b 1.9s both,
       brand-blink-b 1s step-end 1.9s 3;
   }
@@ -1800,48 +1779,95 @@ body {
   }
 }
 
+/* The clip leaves room above and below the line box, for tall glyphs. */
 @keyframes brand-typing {
   from {
-    width: 0;
+    clip-path: inset(-1em 100% -1em 0);
   }
   to {
-    width: 11ch;
+    clip-path: inset(-1em 0 -1em 0);
   }
 }
 
 @keyframes brand-retype-a {
   0% {
-    width: 11ch;
+    clip-path: inset(-1em 0 -1em 0);
     animation-timing-function: steps(11, end);
   }
   38% {
-    width: 0;
+    clip-path: inset(-1em 100% -1em 0);
     animation-timing-function: linear;
   }
   46% {
-    width: 0;
+    clip-path: inset(-1em 100% -1em 0);
     animation-timing-function: steps(11, end);
   }
   100% {
-    width: 11ch;
+    clip-path: inset(-1em 0 -1em 0);
   }
 }
 
 @keyframes brand-retype-b {
   0% {
-    width: 11ch;
+    clip-path: inset(-1em 0 -1em 0);
     animation-timing-function: steps(11, end);
   }
   38% {
-    width: 0;
+    clip-path: inset(-1em 100% -1em 0);
     animation-timing-function: linear;
   }
   46% {
-    width: 0;
+    clip-path: inset(-1em 100% -1em 0);
     animation-timing-function: steps(11, end);
   }
   100% {
-    width: 11ch;
+    clip-path: inset(-1em 0 -1em 0);
+  }
+}
+
+/* 11 of the brand's 12 letters: 11 / 12 of its width. */
+@keyframes brand-cursor-move {
+  from {
+    left: -91.6667%;
+  }
+  to {
+    left: 0;
+  }
+}
+
+@keyframes brand-cursor-move-a {
+  0% {
+    left: 0;
+    animation-timing-function: steps(11, end);
+  }
+  38% {
+    left: -91.6667%;
+    animation-timing-function: linear;
+  }
+  46% {
+    left: -91.6667%;
+    animation-timing-function: steps(11, end);
+  }
+  100% {
+    left: 0;
+  }
+}
+
+@keyframes brand-cursor-move-b {
+  0% {
+    left: 0;
+    animation-timing-function: steps(11, end);
+  }
+  38% {
+    left: -91.6667%;
+    animation-timing-function: linear;
+  }
+  46% {
+    left: -91.6667%;
+    animation-timing-function: steps(11, end);
+  }
+  100% {
+    left: 0;
   }
 }
 
@@ -1944,15 +1970,12 @@ body {
   .scroll-cue,
   .logo-overlay-backdrop,
   .logo-overlay-body,
-  .brand-cursor,
-  .brand-header .brand-typed,
-  .brand-header .brand-cursor,
-  .panel[data-active='true'] .brand-hero.typing-initial .brand-typed,
-  .panel[data-active='true'] .brand-hero.retype-a .brand-typed,
-  .panel[data-active='true'] .brand-hero.retype-b .brand-typed,
-  .panel[data-active='true'] .brand-hero.typing-initial .brand-cursor,
-  .panel[data-active='true'] .brand-hero.retype-a .brand-cursor,
-  .panel[data-active='true'] .brand-hero.retype-b .brand-cursor {
+  .brand.typing-initial .brand-typed,
+  .brand.retype-a .brand-typed,
+  .brand.retype-b .brand-typed,
+  .brand.typing-initial .brand-cursor,
+  .brand.retype-a .brand-cursor,
+  .brand.retype-b .brand-cursor {
     animation: none;
   }
 }
