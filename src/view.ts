@@ -103,10 +103,39 @@ const panelTitle = (text: string, h: H): Content =>
     .attr('data-panel-heading', '')
     .children(text)
 
+// Arrows are drawn, not typed: iOS shows ↗ ↘ ↖ ↙ as colour emoji, whatever
+// the font. One path, turned clockwise from → by the angle of the arrow.
+const ARROW_ANGLES: Readonly<Record<string, number>> = {
+  '→': 0,
+  '↘': 45,
+  '↓': 90,
+  '↙': 135,
+  '←': 180,
+  '↖': 225,
+  '↑': 270,
+  '↗': 315,
+}
+
+const NEW_TAB_ARROW_ANGLE = 315
+
+const arrowIcon = (angle: number, h: H): Content =>
+  h.svg
+    .attr('viewBox', '0 0 16 16')
+    .attr('aria-hidden', 'true')
+    .class('arrow-icon')
+    .children(
+      h.path
+        .attr('d', 'M2 8 H14 M9 3 L14 8 L9 13')
+        .attr('transform', `rotate(${angle} 8 8)`),
+    )
+
 // Visually hidden "(new tab)" note and decorative arrow for links that open a
 // new tab.
 const newTabHint = (language: Language, h: H): ReadonlyArray<Content> => [
-  h.span.attr('aria-hidden', 'true').children(' ↗'),
+  h.span
+    .attr('aria-hidden', 'true')
+    .class('new-tab-mark')
+    .children(arrowIcon(NEW_TAB_ARROW_ANGLE, h)),
   h.span.class('sr-only').children(` ${localize(language, UI.newTab)}`),
 ]
 
@@ -826,8 +855,17 @@ const unbreakable = (text: string): string =>
 const diagramCellView = (language: Language, cell: DiagramCell, h: H): Input =>
   Match.value(cell).pipe(
     Match.tag('Empty', () => h.span.class('diagram-cell')),
-    Match.tag('Connector', ({ text: arrow }) =>
-      h.span.class('diagram-cell diagram-connector').children(arrow),
+    Match.tag('Connector', ({ text: connector }) =>
+      h.span.class('diagram-cell diagram-connector').children(
+        // `+` and `=` stay text.
+        pipe(
+          Option.fromNullishOr(ARROW_ANGLES[connector]),
+          Option.match({
+            onNone: (): Input => connector,
+            onSome: angle => arrowIcon(angle, h),
+          }),
+        ),
+      ),
     ),
     Match.tag('Label', ({ text: label }) =>
       h.span.class('diagram-cell diagram-label').children(unbreakable(label)),

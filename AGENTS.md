@@ -34,6 +34,7 @@ In development, `DevToolsVite.plugin()` (`@effect/ui-devtools`) adds an inspecto
   - Le code publié doit avoir été compilé et exécuté contre la version de la bibliothèque citée dans l'article.
 - Schémas des articles : un bloc ` ```diagram title="légende" alt="description" ` dessine une grille de post-it (`parseDiagram` dans `src/articleMarkdown.ts`, `diagramView` dans `src/view.ts`, styles `.diagram*` et `.note*`).
   - **Écriture :** une ligne par rangée, cellules séparées par `|`. La première cellule nomme la rangée (vide s'il n'y en a pas) ; les autres sont un post-it (`event: Compte ouvert`), une flèche seule (`→ ← ↑ ↓ ↗ ↘ + =`), quelques mots, ou rien. Types de post-it (`NOTE_KINDS`) : `event`, `command`, `actor`, `policy`, `info`, `view`, `system`, `constraint`, `hotspot` (colorés, couleurs de l'Event Storming) et `screen`, `state`, `rejection`, `box` (au trait). Leur nom affiché est dans `NOTE_KIND_NAMES` (`src/copy.ts`). Pas de guillemets droits dans `title` et `alt`.
+  - **Flèches :** elles sont dessinées en SVG (`arrowIcon` dans `src/view.ts`, style `.arrow-icon`), pas écrites en caractères : iOS affiche `↗ ↘ ↖ ↙` en emoji de couleur, quelle que soit la police. Même règle pour la flèche des liens qui ouvrent un nouvel onglet. Ne pas écrire ces caractères dans une vue ni dans le texte d'un article (test « no arrow that iOS draws as an emoji », `src/app.test.ts`) ; `← → ↑ ↓` ne sont pas concernés.
   - **Couleur :** c'est la seule exception au monochrome du site, parce que la couleur d'un post-it dit ce qu'il est. Le papier garde sa couleur et son encre sombre dans les deux thèmes, et chaque post-it porte son type en toutes lettres (la couleur n'est jamais seule à porter l'information).
   - **Accessibilité :** la grille est une image (`role="img"`) décrite par `alt`, à rédiger comme une phrase qui dit tout ce que montre le schéma ; la légende (`title`) est le `figcaption`.
   - **Largeur :** un schéma plus large que la colonne défile horizontalement, comme le code (même `data-code-scroll`). Sous 640 px le nom d'une rangée passe au-dessus d'elle ; au-delà il reste collé à gauche.
@@ -46,7 +47,7 @@ In development, `DevToolsVite.plugin()` (`@effect/ui-devtools`) adds an inspecto
   - les flèches utilisent `aria-disabled` plutôt que `disabled` ;
   - les carrousels ont un bouton Pause (`isCarouselPaused`) et des boutons ‹ › (`ScrollCarousel`) ;
   - le lien d'évitement est un bouton (`ClickedSkipToContent`) : le routeur d'Effect UI (`BrowserRouter`) intercepte aussi les liens `#content`, qu'il traite comme une navigation vers la page courante (voir `onClick` dans `node_modules/effect/src/ui/html/BrowserRouter.ts`) ; le test `skip link` de `src/scene.test.ts` vérifie qu'il reste un bouton qui donne le focus au contenu ;
-  - les liens qui ouvrent un nouvel onglet utilisent `newTabHint` ;
+  - les liens qui ouvrent un nouvel onglet utilisent `newTabHint` (flèche dessinée par `arrowIcon`, voir « Flèches » ci-dessus) ;
   - les photos ont `alt=""`, puisque la légende nomme le lieu ;
   - les animations automatiques s'arrêtent en moins de 5 s (règle 2.2.2) : le curseur `_` clignote 3 fois après chaque frappe puis reste fixe, et la flèche ↓ de l'accueil bouge 2 fois. Ne pas remettre `infinite`.
 - Responsive (`src/styles.css`) :

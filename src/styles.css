@@ -1104,6 +1104,31 @@ body {
     transition: text-decoration-color 200ms;
   }
 
+  /* Drawn arrow (new-tab mark, diagram connectors): the ↗ character turns
+     into a colour emoji on iOS. Sized by the text around it. */
+  .arrow-icon {
+    display: inline-block;
+    width: 0.9em;
+    height: 0.9em;
+    flex-shrink: 0;
+    vertical-align: -0.1em;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+  }
+
+  /* The arrow after a link that opens a new tab. An inline-block set apart
+     by a margin, not by a space: the underline of a link stops at its text. */
+  .new-tab-mark {
+    display: inline-block;
+    margin-inline-start: 0.3em;
+  }
+
+  /* In a button, the gap already sets it apart. */
+  .btn .new-tab-mark {
+    margin-inline-start: 0;
+  }
+
   .tag {
     flex-shrink: 0;
     border: 1px solid var(--line);
@@ -1472,6 +1497,12 @@ body {
     font-size: 1.125rem;
     line-height: 1;
     color: var(--muted);
+  }
+
+  .diagram-connector .arrow-icon {
+    display: block;
+    width: 1em;
+    height: 1em;
   }
 
   /* A few words under or between notes, as wide as a note at most. */

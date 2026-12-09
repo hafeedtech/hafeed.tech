@@ -59,4 +59,18 @@ layer(AppAt('/'), { buildPerTest: true })('App', it => {
       )
     }),
   )
+
+  // iOS draws ↔ ↕ ↖ ↗ ↘ ↙ ↩ ↪ as colour emoji, whatever the font: arrows
+  // are SVG icons (`arrowIcon`). Every panel is in the page, articles and
+  // their diagrams included, so one render covers the whole site.
+  it.effect('no arrow that iOS draws as an emoji', () =>
+    Effect.gen(function* () {
+      const result = yield* ssr(App, Router.props(AppRoute))
+      const emojiArrow = /[\u2194-\u2199\u21A9\u21AA]/
+      assert.include(result.html, 'diagram-connector')
+      assert.include(result.html, 'new-tab-mark')
+      assert.notMatch(result.html, emojiArrow)
+      assert.notMatch(result.container.innerHTML, emojiArrow)
+    }),
+  )
 })
