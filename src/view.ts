@@ -1141,7 +1141,9 @@ const headerView = (model: Model, h: H): Content =>
       .children(brandView('Header', model.brandTypingCount, h)),
     h.div
       .class('flex items-center gap-1 sm:gap-4')
-      .children(languageToggleView(model, h), themeToggleView(model, h)),
+      // The language switch sits at the edge: its width never changes, so the
+      // theme label ("Sombre" / "Clair") can change length without moving it.
+      .children(themeToggleView(model, h), languageToggleView(model, h)),
   )
 
 // Keyed by the current section so the centring mount runs again on change.
