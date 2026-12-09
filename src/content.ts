@@ -314,16 +314,6 @@ export const TECHNOLOGIES: ReadonlyArray<Technology> = [
     }),
   },
   {
-    id: 'nextjs',
-    name: 'Next.js',
-    url: 'https://nextjs.org',
-    description: {
-      fr: 'Des sites rapides et bien référencés sur Google, prêts à accueillir beaucoup de visiteurs.',
-      en: 'Fast websites that rank well on Google and are ready for heavy traffic.',
-    },
-    logo: techLogo('nextjs', { invertOnDark: true }),
-  },
-  {
     id: 'tailwindcss',
     name: 'Tailwind CSS',
     url: 'https://tailwindcss.com',
@@ -554,6 +544,20 @@ export const TECHNOLOGIES: ReadonlyArray<Technology> = [
     logo: techLogo('pytorch'),
   },
   {
+    id: 'mlx',
+    name: 'MLX',
+    url: 'https://mlx-framework.org',
+    description: {
+      fr: 'Le framework d’Apple pour entraîner et faire tourner des modèles d’IA directement sur Mac, sans envoyer vos données dans le cloud.',
+      en: 'Apple’s framework for training and running AI models right on a Mac, without sending your data to the cloud.',
+    },
+    // A wordmark, and a PNG: Apple publishes no vector version.
+    logo: fromImage('/logos/tech/mlx.png', {
+      keepTones: true,
+      invertOnDark: true,
+    }),
+  },
+  {
     id: 'huggingface',
     name: 'Hugging Face',
     url: 'https://huggingface.co',
@@ -611,7 +615,7 @@ export const TECHNOLOGIES: ReadonlyArray<Technology> = [
       fr: 'Pour que vos applications fonctionnent de la même façon partout, du poste du développeur à la production.',
       en: 'So your applications run the same everywhere, from a developer’s laptop to production.',
     },
-    logo: techLogo('docker'),
+    logo: techLogo('docker', { invertOnDark: true }),
   },
   {
     id: 'kubernetes',

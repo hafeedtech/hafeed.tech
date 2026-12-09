@@ -361,7 +361,7 @@ const technologyItems: ReadonlyArray<CarouselItem> = Array.map(
     description: technology.description,
     logo: technology.logo,
     url: technology.url,
-    // Wordmarks (Effect, Alchemy) already include the name.
+    // Wordmarks (Effect, Alchemy, MLX) already include the name.
     showName: !technology.logo.isWordmark,
   }),
 )
