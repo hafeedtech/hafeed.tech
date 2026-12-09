@@ -28,6 +28,26 @@
   --keep-tones-invert: invert(0);
   --focus-ring: var(--ink);
 
+  /* Sticky notes (article diagrams). The paper is the same in both themes;
+     a colour name written in the text takes a darker shade on white, to
+     stay readable (4.5:1 at least). */
+  --paper-event: #ffab4a;
+  --paper-command: #86c5ff;
+  --paper-actor: #ffe35a;
+  --paper-policy: #cdb0f7;
+  --paper-info: #9be0a4;
+  --paper-system: #ffb6d0;
+  --paper-constraint: #fff4b0;
+  --paper-hotspot: #ff6bb0;
+  --swatch-event: #c2410c;
+  --swatch-command: #0b69a3;
+  --swatch-actor: #946200;
+  --swatch-policy: #7c3aed;
+  --swatch-info: #15803d;
+  --swatch-system: #b84a75;
+  --swatch-constraint: #7d6a00;
+  --swatch-hotspot: #d6127a;
+
   --bar-top: 4rem;
   --bar-bottom: 3.5rem;
   --panel-h: 100vh;
@@ -52,6 +72,14 @@
     --logo-mono-filter: grayscale(1) brightness(0) invert(1);
     --logo-dark-invert: invert(1) hue-rotate(180deg);
     --keep-tones-invert: invert(1) hue-rotate(180deg);
+    --swatch-event: var(--paper-event);
+    --swatch-command: var(--paper-command);
+    --swatch-actor: var(--paper-actor);
+    --swatch-policy: var(--paper-policy);
+    --swatch-info: var(--paper-info);
+    --swatch-system: var(--paper-system);
+    --swatch-constraint: var(--paper-constraint);
+    --swatch-hotspot: var(--paper-hotspot);
     color-scheme: dark;
   }
 }
@@ -65,6 +93,14 @@
   --logo-mono-filter: grayscale(1) brightness(0) invert(1);
   --logo-dark-invert: invert(1) hue-rotate(180deg);
   --keep-tones-invert: invert(1) hue-rotate(180deg);
+  --swatch-event: var(--paper-event);
+  --swatch-command: var(--paper-command);
+  --swatch-actor: var(--paper-actor);
+  --swatch-policy: var(--paper-policy);
+  --swatch-info: var(--paper-info);
+  --swatch-system: var(--paper-system);
+  --swatch-constraint: var(--paper-constraint);
+  --swatch-hotspot: var(--paper-hotspot);
   color-scheme: dark;
 }
 
@@ -1248,6 +1284,366 @@ body {
     }
   }
 
+  /* CODE (articles) */
+
+  .prose code {
+    font-family: var(--font-mono);
+    font-size: 0.875em;
+    /* JetBrains Mono is only loaded in 500 and 600. */
+    font-weight: 500;
+    /* Code shows the characters it is made of: `=>` and `!==`, not the
+       arrows the font would draw in their place. */
+    font-variant-ligatures: none;
+  }
+
+  /* Inline code: a hairline box, no colour. */
+  .prose :not(pre) > code {
+    padding: 0.1em 0.35em;
+    border: 1px solid var(--line);
+    overflow-wrap: anywhere;
+  }
+
+  .prose .code-block {
+    position: relative;
+    margin-block: 1.8em;
+    border: 1px solid var(--line);
+  }
+
+  /* The file name, or the language. The Copy button sits over its right
+     end, hence the padding. */
+  .code-title {
+    display: flex;
+    min-height: 2.5rem;
+    align-items: center;
+    padding: 0.5rem 6rem 0.5rem 1rem;
+    border-bottom: 1px solid var(--line);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1.4;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+
+  /* As wide for "Copier" as for "Copié" and "Échec": the label changes, the
+     button does not move. */
+  .code-copy {
+    position: absolute;
+    top: 0;
+    right: 0;
+    display: inline-flex;
+    width: 5.5rem;
+    height: 2.5rem;
+    align-items: center;
+    justify-content: center;
+    border-left: 1px solid var(--line);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--ink);
+    transition:
+      background 200ms,
+      color 200ms;
+  }
+
+  .code-copy[data-outcome] {
+    background: var(--ink);
+    color: var(--canvas);
+  }
+
+  /* Long lines scroll sideways instead of wrapping: wrapped code no longer
+     matches its line numbers. */
+  .code-scroll {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    padding-block: 1rem;
+    font-size: 0.75rem;
+    line-height: 1.7;
+    tab-size: 2;
+    counter-reset: code-line;
+  }
+
+  .code-scroll code {
+    display: block;
+    width: max-content;
+    min-width: 100%;
+    padding-right: 1rem;
+    font-size: inherit;
+  }
+
+  /* Line numbers are generated content: a selection, and the Copy button,
+     take the code alone. They stay in place while the code scrolls. */
+  .code-line::before {
+    position: sticky;
+    left: 0;
+    display: inline-block;
+    width: 3.25rem;
+    padding-right: 1rem;
+    background: var(--canvas);
+    color: var(--muted);
+    text-align: right;
+    content: counter(code-line);
+    counter-increment: code-line;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  @media (min-width: 640px) {
+    .code-scroll {
+      font-size: 0.8125rem;
+    }
+  }
+
+  /* DIAGRAMS (articles): sticky notes on a grid. They are the one place
+     with colour: on a modelling wall the colour of a note says what it is.
+     The paper keeps its colour and its dark ink in both themes. */
+
+  .prose .diagram {
+    margin-block: 1.8em;
+    border: 1px solid var(--line);
+  }
+
+  /* A grid wider than the column scrolls sideways, like the paper roll it
+     stands for. */
+  .diagram-scroll {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+
+  /* Centred while it fits; the padding is on the grid so that it scrolls
+     with it. */
+  .diagram-grid {
+    display: grid;
+    grid-template-columns: repeat(var(--diagram-columns), max-content);
+    gap: 0.75rem 0.5rem;
+    align-items: center;
+    width: max-content;
+    margin-inline: auto;
+    padding: 1.25rem 1rem;
+  }
+
+  /* The name of a row stays in place while its notes scroll. On a phone it
+     is a line above the row; from 640px up, a column on its left. */
+  .diagram-lane {
+    position: sticky;
+    left: 1rem;
+    grid-column: 1 / -1;
+    justify-self: start;
+    margin-top: 0.5rem;
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    font-weight: 500;
+    line-height: 1.35;
+    color: var(--muted);
+  }
+
+  .diagram-lane:first-child {
+    margin-top: 0;
+  }
+
+  @media (min-width: 640px) {
+    .diagram-grid[data-lanes] {
+      grid-template-columns: max-content repeat(
+          var(--diagram-columns),
+          max-content
+        );
+      padding-left: 0;
+    }
+
+    .diagram-lane {
+      left: 0;
+      z-index: 1;
+      display: flex;
+      grid-column: auto;
+      align-self: stretch;
+      justify-self: stretch;
+      align-items: center;
+      box-sizing: content-box;
+      width: 6.5rem;
+      margin-top: 0;
+      padding-inline: 1rem 0.75rem;
+      background: var(--canvas);
+    }
+  }
+
+  .diagram-connector {
+    justify-self: center;
+    font-size: 1.125rem;
+    line-height: 1;
+    color: var(--muted);
+  }
+
+  /* A few words under or between notes, as wide as a note at most. */
+  .diagram-label {
+    align-self: start;
+    max-width: 7.5rem;
+    font-size: 0.75rem;
+    line-height: 1.4;
+    color: var(--muted);
+  }
+
+  .note {
+    --note-paper: var(--canvas);
+    --note-ink: #141414;
+    --note-faint: rgb(20 20 20 / 0.68);
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    align-self: stretch;
+    width: 7.5rem;
+    min-height: 4.75rem;
+    padding: 0.55rem 0.6rem 0.7rem;
+    background: var(--note-paper);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1.3;
+    color: var(--note-ink);
+  }
+
+  .note-kind {
+    font-size: 0.625rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    line-height: 1.3;
+    text-transform: uppercase;
+    color: var(--note-faint);
+  }
+
+  .note-kind:empty {
+    display: none;
+  }
+
+  .note[data-kind='event'] {
+    --note-paper: var(--paper-event);
+  }
+
+  .note[data-kind='command'] {
+    --note-paper: var(--paper-command);
+  }
+
+  /* The actor is the small note stuck next to a command. */
+  .note[data-kind='actor'] {
+    --note-paper: var(--paper-actor);
+    align-self: center;
+    min-height: 0;
+  }
+
+  .note[data-kind='policy'] {
+    --note-paper: var(--paper-policy);
+  }
+
+  .note[data-kind='info'],
+  .note[data-kind='view'] {
+    --note-paper: var(--paper-info);
+  }
+
+  .note[data-kind='system'] {
+    --note-paper: var(--paper-system);
+  }
+
+  .note[data-kind='constraint'] {
+    --note-paper: var(--paper-constraint);
+  }
+
+  .note[data-kind='hotspot'] {
+    --note-paper: var(--paper-hotspot);
+  }
+
+  /* What is not a sticky note is drawn in outline, in the page's ink. */
+  .note[data-kind='screen'],
+  .note[data-kind='state'],
+  .note[data-kind='rejection'],
+  .note[data-kind='box'] {
+    --note-ink: var(--ink);
+    --note-faint: var(--muted);
+    border: 1px solid var(--ink);
+    box-shadow: none;
+  }
+
+  /* A screen has a title bar. */
+  .note[data-kind='screen'] {
+    border-top-width: 0.5rem;
+  }
+
+  .note[data-kind='rejection'] {
+    border-style: dashed;
+  }
+
+  .note[data-kind='box'] {
+    justify-content: center;
+    min-height: 3.25rem;
+  }
+
+  /* A colour name in the text: written in its colour, after a dot of the
+     paper itself. The hairline keeps a pale dot visible on white. */
+  .swatch {
+    color: var(--swatch-ink, inherit);
+    white-space: nowrap;
+  }
+
+  .swatch::before {
+    display: inline-block;
+    width: 0.62em;
+    height: 0.62em;
+    margin-right: 0.4em;
+    border-radius: 50%;
+    background: var(--swatch-paper, currentcolor);
+    box-shadow: inset 0 0 0 1px rgb(10 10 10 / 0.18);
+    content: '';
+  }
+
+  .swatch[data-kind='event'] {
+    --swatch-ink: var(--swatch-event);
+    --swatch-paper: var(--paper-event);
+  }
+
+  .swatch[data-kind='command'] {
+    --swatch-ink: var(--swatch-command);
+    --swatch-paper: var(--paper-command);
+  }
+
+  .swatch[data-kind='actor'] {
+    --swatch-ink: var(--swatch-actor);
+    --swatch-paper: var(--paper-actor);
+  }
+
+  .swatch[data-kind='policy'] {
+    --swatch-ink: var(--swatch-policy);
+    --swatch-paper: var(--paper-policy);
+  }
+
+  .swatch[data-kind='info'] {
+    --swatch-ink: var(--swatch-info);
+    --swatch-paper: var(--paper-info);
+  }
+
+  .swatch[data-kind='system'] {
+    --swatch-ink: var(--swatch-system);
+    --swatch-paper: var(--paper-system);
+  }
+
+  .swatch[data-kind='constraint'] {
+    --swatch-ink: var(--swatch-constraint);
+    --swatch-paper: var(--paper-constraint);
+  }
+
+  .swatch[data-kind='hotspot'] {
+    --swatch-ink: var(--swatch-hotspot);
+    --swatch-paper: var(--paper-hotspot);
+  }
+
+  .diagram-caption {
+    padding: 0.6rem 1rem;
+    border-top: 1px solid var(--line);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+
   /* CAROUSEL */
 
   .marquee {
@@ -1640,6 +2036,11 @@ body {
       border-bottom-color: var(--ink);
     }
 
+    .code-copy:hover {
+      background: var(--ink);
+      color: var(--canvas);
+    }
+
     .arrow:not(:disabled):not([aria-disabled='true']):hover {
       background: var(--ink);
       color: var(--canvas);
@@ -1677,6 +2078,22 @@ body {
 
 [data-input='keyboard'] .btn:focus-visible,
 [data-input='keyboard'] .arrow:focus-visible {
+  outline: none;
+  box-shadow:
+    inset 0 0 0 1px var(--canvas),
+    inset 0 0 0 2px var(--ink);
+}
+
+/* Inside the block's border, where the outline is not clipped by the
+   scrolling panel. */
+[data-input='keyboard'] .code-scroll:focus-visible,
+[data-input='keyboard'] .diagram-scroll:focus-visible {
+  outline-offset: -3px;
+}
+
+/* The button turns ink once it has copied: a ring in both colours shows on
+   either background. */
+[data-input='keyboard'] .code-copy:focus-visible {
   outline: none;
   box-shadow:
     inset 0 0 0 1px var(--canvas),

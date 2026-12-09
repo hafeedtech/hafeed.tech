@@ -17,7 +17,8 @@ export const Message = UiSchema.TaggedEnum({
     y: Schema.Number,
     canScrollUp: Schema.Boolean,
     canScrollDown: Schema.Boolean,
-    isInCarousel: Schema.Boolean,
+    // In a carousel or a wide code block: a sideways swipe scrolls it.
+    isInHorizontalScroller: Schema.Boolean,
   },
   EndedTouch: { x: Schema.Number, y: Schema.Number },
   CancelledTouch: {},
@@ -42,6 +43,11 @@ export const Message = UiSchema.TaggedEnum({
     direction: Schema.Literals(['Previous', 'Next']),
   },
   ClickedCloseLogoDetail: {},
+  // The Copy button of a code block in an article.
+  ClickedCopyCode: { id: Schema.String, code: Schema.String },
+  SucceededCopyCode: { id: Schema.String },
+  FailedCopyCode: { id: Schema.String },
+  CompletedWaitForCopyFeedback: { id: Schema.String },
   ClickedThemeToggle: {},
   ChangedSystemTheme: { theme: Theme },
   // A plain click on a link to a page of the site.

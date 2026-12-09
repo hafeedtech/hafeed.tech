@@ -1,5 +1,6 @@
 // Interface copy shared by the HTML view and the Markdown versions.
 
+import { type NoteKind } from './articleMarkdown'
 import { type Localized } from './content'
 
 export const UI = {
@@ -99,6 +100,22 @@ export const UI = {
   minuteLeft: { fr: 'min restante', en: 'min left' },
   minutesLeft: { fr: 'min restantes', en: 'min left' },
   finishedReading: { fr: 'Lecture terminée', en: 'Finished' },
+  // Code blocks in articles.
+  diagram: { fr: 'Schéma', en: 'Diagram' },
+  diagramPrefix: { fr: 'Schéma : ', en: 'Diagram: ' },
+  codeFallbackTitle: { fr: 'Code', en: 'Code' },
+  copyCode: { fr: 'Copier', en: 'Copy' },
+  copyCodeLabel: { fr: 'Copier le code : ', en: 'Copy the code: ' },
+  codeCopied: { fr: 'Copié', en: 'Copied' },
+  codeCopyFailed: { fr: 'Échec', en: 'Failed' },
+  codeCopiedStatus: {
+    fr: 'Code copié dans le presse-papiers.',
+    en: 'Code copied to the clipboard.',
+  },
+  codeCopyFailedStatus: {
+    fr: 'La copie a échoué : sélectionnez le code pour le copier.',
+    en: 'Copying failed: select the code to copy it.',
+  },
   previousArticle: { fr: 'Article précédent', en: 'Previous article' },
   nextArticle: { fr: 'Article suivant', en: 'Next article' },
   clientsTitle: {
@@ -137,3 +154,20 @@ export const UI = {
   },
   top: { fr: 'Revenir à l’accueil', en: 'Back to home' },
 } satisfies Record<string, Localized>
+
+// The name written on each kind of note of a diagram. `box` has none.
+export const NOTE_KIND_NAMES: Readonly<Record<NoteKind, Localized>> = {
+  event: { fr: 'Événement', en: 'Event' },
+  command: { fr: 'Commande', en: 'Command' },
+  actor: { fr: 'Acteur', en: 'Actor' },
+  policy: { fr: 'Policy', en: 'Policy' },
+  info: { fr: 'Information', en: 'Information' },
+  view: { fr: 'Vue', en: 'View' },
+  system: { fr: 'Système externe', en: 'External system' },
+  constraint: { fr: 'Contrainte', en: 'Constraint' },
+  hotspot: { fr: 'Point chaud', en: 'Hotspot' },
+  screen: { fr: 'Écran', en: 'Screen' },
+  state: { fr: 'État', en: 'State' },
+  rejection: { fr: 'Refus', en: 'Rejection' },
+  box: { fr: '', en: '' },
+}

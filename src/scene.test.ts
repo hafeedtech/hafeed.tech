@@ -7,15 +7,19 @@ import { Locator } from 'effect/ui/testing'
 
 import { describe, it } from '@effect/vitest'
 
+import { articleBlocks, codeBlockId } from './articles'
 import { CenterCurrentSection, FocusOnMount, RunLogoCarousel } from './carousel'
 import { ARTICLES, SOCIAL_LINKS } from './content'
 import {
   App,
+  CopyCode,
   FocusMainContent,
+  Message,
   type Model,
   RestoreLogoFocus,
   SaveLanguage,
   ScrollTerminalToEnd,
+  WaitForCopyFeedback,
   initialModel,
 } from './main'
 import { ListenForPageInput } from './pageInput'
@@ -54,6 +58,14 @@ const section = (label: string) =>
 
 const withClass = (locator: Locator.Locator, name: string) =>
   Locator.and(locator, Locator.className(name))
+
+// The row of an article in the writing column: articles are listed most
+// recent first, so a new one moves the others down.
+const articleRow = (slug: string): number =>
+  ARTICLES.findIndex(article => article.slug === slug) + 1
+
+const GENERATIVE_AI = 'generative-ai-without-the-hype'
+const DOMAIN_DRIVEN_DESIGN = 'domain-driven-design-from-sticky-notes-to-code'
 
 describe('view', () => {
   it.effect('shows a theme toggle', () =>
@@ -250,7 +262,7 @@ describe('view', () => {
       Effect.gen(function* () {
         const s = yield* sceneOf({
           ...initialModel,
-          position: { column: 3, row: 1 },
+          position: { column: 3, row: articleRow(GENERATIVE_AI) },
         })
         articleMounted(s)
           .expect(
@@ -272,7 +284,7 @@ describe('view', () => {
       Effect.gen(function* () {
         const s = yield* sceneOf({
           ...initialModel,
-          position: { column: 3, row: 1 },
+          position: { column: 3, row: articleRow(GENERATIVE_AI) },
         })
         const article = section(
           'L’IA générative en entreprise, sans le battage',
@@ -287,14 +299,30 @@ describe('view', () => {
           .toHaveAttribute('aria-valuenow', '0')
           .expect(Locator.className('reading-back'))
           .toHaveAttribute('href', '/writing')
-          // The only article: no neighbour to go to, and no number.
-          .expect(Locator.className('reading-neighbours'))
-          .toBeAbsent()
-          .expect(text('01 / 01', { exact: false }))
-          .toBeAbsent()
           .expect(Locator.className('bar-counter'))
           .toBeAbsent()
       }),
+  )
+
+  it.effect('an article is numbered and leads to its neighbour', () =>
+    Effect.gen(function* () {
+      const s = yield* sceneOf({
+        ...initialModel,
+        position: { column: 3, row: articleRow(GENERATIVE_AI) },
+      })
+      articleMounted(s)
+        .expect(text('02 / 02', { exact: false }))
+        .toExist()
+        .expect(
+          role('link', {
+            name: 'Article précédent : Domain-Driven Design, du post-it au code',
+          }),
+        )
+        .toHaveAttribute('href', `/writing/${DOMAIN_DRIVEN_DESIGN}`)
+        // The last article has no next one.
+        .expect(role('link', { name: /^Article suivant/ }))
+        .toBeAbsent()
+    }),
   )
 
   it.effect('other pages keep the regular bottom bar', () =>
@@ -489,6 +517,145 @@ describe('view', () => {
           .expect(role('textbox', { name: /Commande/ }))
           .toExist()
       }),
+  )
+})
+
+describe('diagrams', () => {
+  const dddArticle: Model = {
+    ...initialModel,
+    position: { column: 3, row: articleRow(DOMAIN_DRIVEN_DESIGN) },
+  }
+  const diagrams = Locator.className('diagram')
+  const timeline = Locator.and(
+    Locator.attr('role', 'img'),
+    Locator.attr(
+      'aria-label',
+      "Cinq post-it orange reliés par des flèches, de gauche à droite, dans l'ordre où les faits se produisent : Client inscrit, Compte ouvert, Argent déposé, Argent retiré, Compte gelé.",
+    ),
+  )
+
+  it.effect('a diagram is one described image, with a caption', () =>
+    Effect.gen(function* () {
+      const s = yield* sceneOf(dddArticle)
+      articleMounted(s)
+        .expect(diagrams)
+        .toHaveCount(7)
+        .expect(timeline)
+        // It scrolls sideways when it is wider than the column, so it takes
+        // focus, and swipes inside it stay in the diagram.
+        .toHaveAttribute('tabindex', '0')
+        .expect(timeline)
+        .toHaveAttribute('data-code-scroll', '')
+        .expect(Locator.inside(timeline, Locator.className('note')))
+        .toHaveCount(5)
+        .expect(
+          Locator.and(
+            Locator.tag('figcaption'),
+            text('Les événements, rangés sur la ligne de temps'),
+          ),
+        )
+        .toExist()
+    }),
+  )
+
+  it.effect('the list of colours names each one in its own colour', () =>
+    Effect.gen(function* () {
+      const s = yield* sceneOf(dddArticle)
+      articleMounted(s)
+        .expect(Locator.className('swatch'))
+        .toHaveCount(8)
+        .expect(
+          Locator.and(
+            Locator.tag('strong'),
+            Locator.attr('data-kind', 'hotspot'),
+          ),
+        )
+        .toHaveText('rose fluo')
+    }),
+  )
+
+  it.effect('each note says what it is in words, not by its colour alone', () =>
+    Effect.gen(function* () {
+      const s = yield* sceneOf(dddArticle)
+      articleMounted(s)
+        .expect(
+          Locator.inside(
+            Locator.and(
+              Locator.className('note'),
+              Locator.attr('data-kind', 'hotspot'),
+            ),
+            Locator.and(Locator.className('note-kind'), text('Point chaud')),
+          ),
+        )
+        .toExist()
+    }),
+  )
+})
+
+describe('code blocks', () => {
+  const dddArticle: Model = {
+    ...initialModel,
+    position: { column: 3, row: articleRow(DOMAIN_DRIVEN_DESIGN) },
+  }
+  // The code block of the withdrawal command.
+  const id = codeBlockId(
+    ARTICLES[articleRow(DOMAIN_DRIVEN_DESIGN) - 1]!,
+    articleBlocks(
+      ARTICLES[articleRow(DOMAIN_DRIVEN_DESIGN) - 1]!,
+      'fr',
+    ).findIndex(
+      block =>
+        block._tag === 'CodeBlock' &&
+        block.code.includes('class WithdrawMoney'),
+    ),
+  )
+  const firstBlock = Locator.attr('data-code-block', id)
+  const copyFirstBlock = role('button', {
+    name: 'Copier le code : src/WithdrawMoney.command.ts',
+  })
+
+  it.effect('shows the file name, numbered lines and a Copy button', () =>
+    Effect.gen(function* () {
+      const s = yield* sceneOf(dddArticle)
+      articleMounted(s)
+        .expect(
+          Locator.inside(firstBlock, text('src/WithdrawMoney.command.ts')),
+        )
+        .toExist()
+        .expect(copyFirstBlock)
+        .toHaveText('Copier')
+        // One element per line: CSS numbers them, so the numbers are not
+        // part of the text.
+        .expect(Locator.inside(firstBlock, Locator.className('code-line')))
+        .toHaveCount(16)
+        // The code takes focus, to scroll sideways with the keyboard.
+        .expect(Locator.inside(firstBlock, Locator.tag('pre')))
+        .toHaveAttribute('tabindex', '0')
+        // Inline code in the text around it.
+        .expect(Locator.and(Locator.tag('code'), text('DepositMoney')))
+        .toExist()
+    }),
+  )
+
+  it.effect('the Copy button copies the code and says so', () =>
+    Effect.gen(function* () {
+      const s = yield* sceneOf(dddArticle)
+      articleMounted(s)
+        .click(copyFirstBlock)
+        .resolve(CopyCode, Message.SucceededCopyCode({ id }))
+        .expect(Locator.inside(firstBlock, role('button', { name: 'Copié' })))
+        .toExist()
+        .expect(role('status'))
+        .toHaveText('Code copié dans le presse-papiers.')
+        .resolve(
+          WaitForCopyFeedback,
+          Message.CompletedWaitForCopyFeedback({ id }),
+        )
+        .expect(copyFirstBlock)
+        .toHaveText('Copier')
+        .expect(role('status'))
+        .toHaveText('')
+    }),
   )
 })
 

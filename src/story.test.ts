@@ -5,8 +5,9 @@ import { Story } from 'effect/ui/testing'
 
 import { describe, expect, it, test } from '@effect/vitest'
 
-import { parseArticle } from './articleMarkdown'
+import { type Block, type Inline, parseArticle } from './articleMarkdown'
 import {
+  articleMarkdown,
   articleMeta,
   articleReadingMinutes,
   formatDate,
@@ -35,6 +36,7 @@ import {
 import {
   App,
   ApplyTheme,
+  CopyCode,
   FocusActivePanel,
   FocusMainContent,
   MeasureReadingProgress,
@@ -47,6 +49,7 @@ import {
   ScrollActivePanel,
   ScrollCarousel,
   ScrollTerminalToEnd,
+  WaitForCopyFeedback,
   WaitForWheelCooldown,
   initialModel,
 } from './main'
@@ -178,6 +181,7 @@ describe('grid', () => {
       '/expertise/ai',
       '/technologies',
       '/writing',
+      '/writing/domain-driven-design-from-sticky-notes-to-code',
       '/writing/generative-ai-without-the-hype',
       '/clients',
       '/contact',
@@ -313,7 +317,7 @@ describe('update', () => {
           y: 400,
           canScrollUp: false,
           canScrollDown: false,
-          isInCarousel: false,
+          isInHorizontalScroller: false,
         }),
       )
         .send(Message.EndedTouch({ x: 100, y: 410 }))
@@ -332,7 +336,7 @@ describe('update', () => {
             y: 600,
             canScrollUp: false,
             canScrollDown: true,
-            isInCarousel: false,
+            isInHorizontalScroller: false,
           }),
         )
           .send(Message.EndedTouch({ x: 205, y: 300 }))
@@ -350,7 +354,7 @@ describe('update', () => {
           y: 200,
           canScrollUp: false,
           canScrollDown: false,
-          isInCarousel: false,
+          isInHorizontalScroller: false,
         }),
       )
         .send(Message.EndedTouch({ x: 210, y: 205 }))
@@ -473,7 +477,7 @@ describe('update', () => {
             y: 400,
             canScrollUp: false,
             canScrollDown: false,
-            isInCarousel: true,
+            isInHorizontalScroller: true,
           }),
         )
           .send(Message.EndedTouch({ x: 80, y: 405 }))
@@ -715,6 +719,190 @@ describe('articles', () => {
     })
   })
 
+  test('the parser reads a diagram as rows of notes, arrows and words', () => {
+    const blocks = parseArticle(
+      [
+        '```diagram title="A timeline" alt="Two events, then a question."',
+        'Events | event: Account opened | → | event: Money deposited: 100',
+        '',
+        'Notes | | | unknown: kept as words | hotspot: Why?',
+        '```',
+      ].join('\n'),
+    )
+    expect(blocks).toEqual([
+      {
+        _tag: 'Diagram',
+        title: Option.some('A timeline'),
+        alt: Option.some('Two events, then a question.'),
+        // The widest row sets the grid; the others are filled with nothing.
+        columns: 4,
+        rows: [
+          {
+            lane: 'Events',
+            cells: [
+              { _tag: 'Note', kind: 'event', text: 'Account opened' },
+              { _tag: 'Connector', text: '→' },
+              // Only the first colon separates the kind from the text.
+              { _tag: 'Note', kind: 'event', text: 'Money deposited: 100' },
+              { _tag: 'Empty' },
+            ],
+          },
+          {
+            lane: 'Notes',
+            cells: [
+              { _tag: 'Empty' },
+              { _tag: 'Empty' },
+              // Not a kind of note: plain words.
+              { _tag: 'Label', text: 'unknown: kept as words' },
+              { _tag: 'Note', kind: 'hotspot', text: 'Why?' },
+            ],
+          },
+        ],
+      },
+    ])
+  })
+
+  test('a colour name is written in the colour of its kind of note', () => {
+    expect(
+      parseArticle(
+        '- {event: orange}, a fact; `{event: code}` and {nothing: known} stay as written',
+      ),
+    ).toEqual([
+      {
+        _tag: 'List',
+        ordered: false,
+        items: [
+          [
+            { _tag: 'Swatch', kind: 'event', text: 'orange' },
+            { _tag: 'Text', text: ', a fact; ' },
+            { _tag: 'Code', text: '{event: code}' },
+            { _tag: 'Text', text: ' and ' },
+            { _tag: 'Text', text: '{nothing: known}' },
+            { _tag: 'Text', text: ' stay as written' },
+          ],
+        ],
+      },
+    ])
+  })
+
+  test('the Markdown version describes a diagram instead of drawing it', () => {
+    const article = ARTICLES.find(
+      candidate =>
+        candidate.slug === 'domain-driven-design-from-sticky-notes-to-code',
+    )!
+    const markdown = articleMarkdown(article, 'fr')
+    expect(markdown).not.toContain('```diagram')
+    expect(markdown).toContain(
+      '*Schéma : Les événements, rangés sur la ligne de temps.* Cinq post-it orange',
+    )
+    // A colour name is plain bold text there.
+    expect(markdown).toContain("- **orange**, l'événement")
+    expect(markdown).not.toContain('{event:')
+    // Code blocks are served as they are written.
+    expect(markdown).toContain(
+      '```typescript title="src/NotOpen.rejection.ts"\nexport class NotOpen',
+    )
+    expect(articleMarkdown(article, 'en')).toContain(
+      '*Diagram: The events, ordered along the timeline.* Five orange',
+    )
+  })
+
+  test('the parser keeps fenced code as written, with its language and file name', () => {
+    const blocks = parseArticle(
+      [
+        'Before, with `inline *code*` and *emphasis*.',
+        '```typescript title="src/Account.ts"',
+        'const account = {',
+        '  balance: 0, // **not bold**',
+        '',
+        '  ## not a heading',
+        '}',
+        '```',
+        'After.',
+        '',
+        '```',
+        'left open',
+      ].join('\n'),
+    )
+    expect(blocks).toEqual([
+      {
+        _tag: 'Paragraph',
+        inlines: [
+          { _tag: 'Text', text: 'Before, with ' },
+          // What sits between backticks is not parsed any further.
+          { _tag: 'Code', text: 'inline *code*' },
+          { _tag: 'Text', text: ' and ' },
+          { _tag: 'Emphasis', text: 'emphasis' },
+          { _tag: 'Text', text: '.' },
+        ],
+      },
+      {
+        _tag: 'CodeBlock',
+        language: 'typescript',
+        title: Option.some('src/Account.ts'),
+        // Indentation, blank lines and Markdown-looking lines are kept.
+        code: [
+          'const account = {',
+          '  balance: 0, // **not bold**',
+          '',
+          '  ## not a heading',
+          '}',
+        ].join('\n'),
+      },
+      { _tag: 'Paragraph', inlines: [{ _tag: 'Text', text: 'After.' }] },
+      // A fence left open runs to the end, with no language and no title.
+      {
+        _tag: 'CodeBlock',
+        language: '',
+        title: Option.none(),
+        code: 'left open',
+      },
+    ])
+  })
+
+  // The page is rendered in French, then follows the visitor's language as
+  // it hydrates: with the same shape in both languages, only the text
+  // changes and the rendered elements are kept. Code is not translated, so a
+  // block's place also names it for the Copy button (`codeBlockId`).
+  test('the French and English bodies of an article have the same shape', () => {
+    const inlineShape = (inlines: ReadonlyArray<Inline>): string =>
+      Array.join(
+        Array.map(inlines, inline => inline._tag),
+        ' ',
+      )
+    const shape = (block: Block): unknown =>
+      block._tag === 'CodeBlock'
+        ? block
+        : block._tag === 'Diagram'
+          ? // The same grid of the same notes; only their words change.
+            [
+              block._tag,
+              Option.isSome(block.title),
+              Option.isSome(block.alt),
+              Array.map(block.rows, row => [
+                row.lane !== '',
+                Array.map(row.cells, cell =>
+                  cell._tag === 'Note'
+                    ? cell.kind
+                    : cell._tag === 'Connector'
+                      ? cell.text
+                      : cell._tag,
+                ),
+              ]),
+            ]
+          : block._tag === 'List'
+            ? [block._tag, block.ordered, Array.map(block.items, inlineShape)]
+            : block._tag === 'Heading'
+              ? [block._tag, block.level, inlineShape(block.inlines)]
+              : [block._tag, inlineShape(block.inlines)]
+    Array.forEach(ARTICLES, article => {
+      expect(
+        Array.map(parseArticle(article.body.en), shape),
+        article.slug,
+      ).toEqual(Array.map(parseArticle(article.body.fr), shape))
+    })
+  })
+
   test('every article body parses into headings and paragraphs, in both languages', () => {
     Array.forEach(ARTICLES, article =>
       Array.forEach(['fr', 'en'] as const, language => {
@@ -753,6 +941,80 @@ describe('articles', () => {
         s.send(Message.PressedScrollKey({ key: 'ArrowDown' }))
           .expectExact(ScrollActivePanel.make({ key: 'ArrowDown' }))
           .resolve(ScrollActivePanel, Component.noop)
+          .pipe(expectPosition(3, 1))
+      }),
+  )
+})
+
+describe('code blocks', () => {
+  const id = 'an-article:3'
+  const code = 'const answer = 42'
+
+  it.effect('the Copy button copies its block and says so for a moment', () =>
+    Effect.gen(function* () {
+      const s = yield* storyOf(at(3, 1))
+      s.send(Message.ClickedCopyCode({ id, code }))
+        .expectExact(CopyCode.make({ id, code }))
+        .resolve(CopyCode, Message.SucceededCopyCode({ id }))
+        .expectExact(WaitForCopyFeedback.make({ id }))
+      expect(s.model.maybeCopyFeedback).toEqual(
+        Option.some({ id, outcome: 'Copied' }),
+      )
+      s.resolve(
+        WaitForCopyFeedback,
+        Message.CompletedWaitForCopyFeedback({ id }),
+      )
+      expect(s.model.maybeCopyFeedback).toEqual(Option.none())
+    }),
+  )
+
+  it.effect('a refused copy says so', () =>
+    Effect.gen(function* () {
+      const s = yield* storyOf(at(3, 1))
+      s.send(Message.ClickedCopyCode({ id, code }))
+        .resolve(CopyCode, Message.FailedCopyCode({ id }))
+        .expectExact(WaitForCopyFeedback.make({ id }))
+      expect(s.model.maybeCopyFeedback).toEqual(
+        Option.some({ id, outcome: 'Failed' }),
+      )
+      s.resolve(
+        WaitForCopyFeedback,
+        Message.CompletedWaitForCopyFeedback({ id }),
+      )
+      expect(s.model.maybeCopyFeedback).toEqual(Option.none())
+    }),
+  )
+
+  it.effect('the wait of an earlier copy leaves a later one on screen', () =>
+    Effect.gen(function* () {
+      const later = 'an-article:7'
+      const s = yield* storyOf({
+        ...at(3, 1),
+        maybeCopyFeedback: Option.some({ id: later, outcome: 'Copied' }),
+      })
+      s.send(Message.CompletedWaitForCopyFeedback({ id })).expectNone()
+      expect(s.model.maybeCopyFeedback).toEqual(
+        Option.some({ id: later, outcome: 'Copied' }),
+      )
+    }),
+  )
+
+  it.effect(
+    'a horizontal swipe inside a wide code block does not change section',
+    () =>
+      Effect.gen(function* () {
+        const s = yield* storyOf(at(3, 1))
+        s.send(
+          Message.StartedTouch({
+            x: 300,
+            y: 400,
+            canScrollUp: true,
+            canScrollDown: true,
+            isInHorizontalScroller: true,
+          }),
+        )
+          .send(Message.EndedTouch({ x: 80, y: 405 }))
+          .expectNone()
           .pipe(expectPosition(3, 1))
       }),
   )

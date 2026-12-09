@@ -36,6 +36,8 @@ const PANEL_SCROLL_SELECTOR = '[data-panel-scroll]'
 
 const CAROUSEL_SELECTOR = '[data-carousel]'
 
+const CODE_SCROLL_SELECTOR = '[data-code-scroll]'
+
 // Share of a panel's text scrolled through, 0 to 100 (100 when it fits).
 export const scrollProgress = (element: Element): number => {
   const scrollable = element.scrollHeight - element.clientHeight
@@ -78,11 +80,23 @@ const isKeyAbsorbedByScroll = (document: Document, key: string): boolean =>
 const isInCarousel = (target: EventTarget | null): boolean =>
   target instanceof Element && target.closest(CAROUSEL_SELECTOR) !== null
 
-// With focus on a logo, ←/→ scroll the carousel natively instead of
-// switching sections.
-const isHorizontalKeyInCarousel = (event: KeyboardEvent): boolean =>
+// A code block of an article whose lines are wider than the column.
+const isInWideCode = (target: EventTarget | null): boolean =>
+  target instanceof Element &&
+  Option.match(Option.fromNullishOr(target.closest(CODE_SCROLL_SELECTOR)), {
+    onNone: () => false,
+    onSome: element => element.scrollWidth > element.clientWidth + 1,
+  })
+
+// Carousels and wide code blocks scroll sideways on their own.
+const isInHorizontalScroller = (target: EventTarget | null): boolean =>
+  isInCarousel(target) || isInWideCode(target)
+
+// With focus on a logo or on a wide code block, ←/→ scroll it natively
+// instead of switching sections.
+const isHorizontalKeyInScroller = (event: KeyboardEvent): boolean =>
   (event.key === 'ArrowLeft' || event.key === 'ArrowRight') &&
-  isInCarousel(event.target)
+  isInHorizontalScroller(event.target)
 
 // ` on QWERTY, ² on AZERTY PCs: the key left of 1, like Quake's console.
 // Opens the terminal easter egg. On French AZERTY keyboards ` is a dead
@@ -113,11 +127,12 @@ const isTypingTarget = (target: EventTarget | null): boolean =>
   (target.isContentEditable ||
     ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
 
-const isWheelAbsorbedByCarousel = (event: WheelEvent): boolean =>
-  Math.abs(event.deltaX) > Math.abs(event.deltaY) && isInCarousel(event.target)
+const isWheelAbsorbedByScroller = (event: WheelEvent): boolean =>
+  Math.abs(event.deltaX) > Math.abs(event.deltaY) &&
+  isInHorizontalScroller(event.target)
 
 const isWheelAbsorbedByScroll = (event: WheelEvent): boolean =>
-  isWheelAbsorbedByCarousel(event) ||
+  isWheelAbsorbedByScroller(event) ||
   (Math.abs(event.deltaY) >= Math.abs(event.deltaX) &&
     Option.match(scrollContainerOf(event.target), {
       onNone: () => false,
@@ -144,7 +159,7 @@ const keyboardMessage = (
         : event.altKey ||
             event.ctrlKey ||
             event.metaKey ||
-            isHorizontalKeyInCarousel(event) ||
+            isHorizontalKeyInScroller(event) ||
             !isNavigationKey(event.key)
           ? Option.none()
           : isKeyAbsorbedByScroll(document, event.key)
@@ -172,7 +187,7 @@ const touchStartMessage = (event: TouchEvent): Option.Option<Message> =>
             y: touch.clientY,
             canScrollUp: Option.exists(maybeScroll, canScrollUp),
             canScrollDown: Option.exists(maybeScroll, canScrollDown),
-            isInCarousel: isInCarousel(event.target),
+            isInHorizontalScroller: isInHorizontalScroller(event.target),
           })
         }),
       )

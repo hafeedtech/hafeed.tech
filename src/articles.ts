@@ -7,6 +7,7 @@ import {
   type Block,
   parseArticle,
   readingMinutes,
+  withoutDiagrams,
   wordCount,
 } from './articleMarkdown'
 import { ARTICLES, type Article, type Language, localize } from './content'
@@ -40,15 +41,29 @@ export const articleBlocks = (
   language: Language,
 ): ReadonlyArray<Block> => PARSED.get(article.slug)?.[language] ?? []
 
+// Names one code block of an article, by its place among the blocks. The
+// French and English bodies are written block for block, so the name holds
+// when the language changes.
+export const codeBlockId = (article: Article, blockIndex: number): string =>
+  `${article.slug}:${blockIndex}`
+
+// The body as plain Markdown: a diagram is replaced by its caption and its
+// description. It is what the Markdown version of the page serves, and what
+// the word count and the reading time are measured on.
+export const articleMarkdown = (article: Article, language: Language): string =>
+  withoutDiagrams(localize(language, article.body), (title, alt) =>
+    `*${localize(language, UI.diagramPrefix)}${title}.* ${alt}`.trim(),
+  )
+
 export const articleWordCount = (
   article: Article,
   language: Language,
-): number => wordCount(localize(language, article.body))
+): number => wordCount(articleMarkdown(article, language))
 
 export const articleReadingMinutes = (
   article: Article,
   language: Language,
-): number => readingMinutes(localize(language, article.body))
+): number => readingMinutes(articleMarkdown(article, language))
 
 // Deterministic date formatting (identical on the server and in the browser).
 const MONTHS: Record<Language, ReadonlyArray<string>> = {

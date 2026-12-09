@@ -60,9 +60,17 @@ export const TouchStart = Schema.Struct({
   y: Schema.Number,
   canScrollUp: Schema.Boolean,
   canScrollDown: Schema.Boolean,
-  isInCarousel: Schema.Boolean,
+  isInHorizontalScroller: Schema.Boolean,
 })
 export type TouchStart = typeof TouchStart.Type
+
+// What the Copy button of one code block says for a moment after a click.
+export const CopyFeedback = Schema.Struct({
+  // The code block, as `codeBlockId` (src/articles.ts) names it.
+  id: Schema.String,
+  outcome: Schema.Literals(['Copied', 'Failed']),
+})
+export type CopyFeedback = typeof CopyFeedback.Type
 
 // 'NotFound' shows the 404 page for a URL that maps to no panel.
 export const Page = Schema.Literals(['Grid', 'NotFound'])
@@ -86,6 +94,8 @@ export const Model = Schema.Struct({
   isCarouselPaused: Schema.Boolean,
   // The card behind the name on the home panel. Any move away closes it.
   isNameCardOpen: Schema.Boolean,
+  // The code block just copied, or that could not be, for a short while.
+  maybeCopyFeedback: Schema.Option(CopyFeedback),
 })
 export type Model = typeof Model.Type
 
@@ -103,6 +113,7 @@ export const initialModel: Model = {
   readingProgress: 0,
   isCarouselPaused: false,
   isNameCardOpen: false,
+  maybeCopyFeedback: Option.none(),
 }
 
 // The root holds no route of its own: the grid position is the route, and
@@ -116,6 +127,7 @@ export const modelForRoute = (route: AppRoute): Model =>
 // COMMAND
 
 const WHEEL_COOLDOWN = Duration.millis(850)
+const COPY_FEEDBACK_DURATION = Duration.seconds(2)
 const BRAND_REPLAY_INTERVAL = Duration.seconds(30)
 
 // Commands run as soon as `update` returns, before the new view is committed
@@ -215,6 +227,31 @@ export const WaitForWheelCooldown = Command.make(
   () =>
     Effect.sleep(WHEEL_COOLDOWN).pipe(
       Effect.as(Message.CompletedWaitForWheelCooldown()),
+    ),
+)
+
+// Copies a code block of an article. `writeText` runs as the body starts,
+// inside the click's listener, while the click still grants access to the
+// clipboard. It fails where there is no clipboard (a page not served over
+// HTTPS) or when the browser refuses.
+export const CopyCode = Command.make(
+  'CopyCode',
+  { args: { id: Schema.String, code: Schema.String } },
+  ({ id, code }) =>
+    Effect.tryPromise(() => navigator.clipboard.writeText(code)).pipe(
+      Effect.match({
+        onSuccess: () => Message.SucceededCopyCode({ id }),
+        onFailure: () => Message.FailedCopyCode({ id }),
+      }),
+    ),
+)
+
+export const WaitForCopyFeedback = Command.make(
+  'WaitForCopyFeedback',
+  { args: { id: Schema.String } },
+  ({ id }) =>
+    Effect.sleep(COPY_FEEDBACK_DURATION).pipe(
+      Effect.as(Message.CompletedWaitForCopyFeedback({ id })),
     ),
 )
 
@@ -566,6 +603,13 @@ const closeLogoOverlay = AppDef.update($ =>
   }),
 )
 
+const showCopyFeedback = (id: string, outcome: CopyFeedback['outcome']) =>
+  AppDef.update($ =>
+    $.evolve({ maybeCopyFeedback: Option.some({ id, outcome }) }).run(
+      WaitForCopyFeedback.make({ id }),
+    ),
+  )
+
 const isVerticalBlockedByScroll = (
   touchStart: TouchStart,
   direction: Direction,
@@ -655,7 +699,7 @@ export const AppNoDeps = AppDef.make({
           y: touchStart.y,
           canScrollUp: touchStart.canScrollUp,
           canScrollDown: touchStart.canScrollDown,
-          isInCarousel: touchStart.isInCarousel,
+          isInHorizontalScroller: touchStart.isInHorizontalScroller,
         }),
       }),
 
@@ -674,7 +718,7 @@ export const AppNoDeps = AppDef.make({
             onSome: direction =>
               isOverlayOpen($.model) ||
               isVerticalBlockedByScroll(start, direction) ||
-              (start.isInCarousel &&
+              (start.isInHorizontalScroller &&
                 (direction === 'Left' || direction === 'Right'))
                 ? $.combine(cleared)
                 : $.combine(cleared, navigateToward(direction)),
@@ -714,6 +758,19 @@ export const AppNoDeps = AppDef.make({
       $.run(ScrollCarousel.make({ kind, direction })),
 
     ClickedSkipToContent: $ => $.run(FocusMainContent.make()),
+
+    ClickedCopyCode: ($, { id, code }) => $.run(CopyCode.make({ id, code })),
+
+    SucceededCopyCode: ($, { id }) => $.combine(showCopyFeedback(id, 'Copied')),
+
+    FailedCopyCode: ($, { id }) => $.combine(showCopyFeedback(id, 'Failed')),
+
+    // A later click on another block has its own wait: only the feedback
+    // this wait was started for goes.
+    CompletedWaitForCopyFeedback: ($, { id }) =>
+      Option.exists($.model.maybeCopyFeedback, feedback => feedback.id === id)
+        ? $.evolve({ maybeCopyFeedback: Option.none() })
+        : $.model,
 
     PressedTerminalToggle: $ =>
       isTerminalOpen($.model)

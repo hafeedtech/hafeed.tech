@@ -1,5 +1,7 @@
 import { Array, Schema } from 'effect'
 
+import domainDrivenDesignEn from './articles/domain-driven-design-from-sticky-notes-to-code.en.md?raw'
+import domainDrivenDesignFr from './articles/domain-driven-design-from-sticky-notes-to-code.fr.md?raw'
 import generativeAiEn from './articles/generative-ai-without-the-hype.en.md?raw'
 import generativeAiFr from './articles/generative-ai-without-the-hype.fr.md?raw'
 import { type Logo, fromImage } from './logos'
@@ -702,7 +704,24 @@ export type Article = Readonly<{
 }>
 
 // TODO: relire et personnaliser les articles, ajuster les dates.
+// Most recent first.
 export const ARTICLES: ReadonlyArray<Article> = [
+  {
+    slug: 'domain-driven-design-from-sticky-notes-to-code',
+    title: {
+      fr: 'Domain-Driven Design, du post-it au code',
+      en: 'Domain-Driven Design: from sticky notes to code',
+    },
+    summary: {
+      fr: 'Event Storming avec le métier, Event Modeling, context mapping, puis commandes, événements et agrégats en TypeScript : le DDD de l’atelier jusqu’aux tests.',
+      en: 'Event Storming with the business, Event Modeling, context mapping, then commands, events and aggregates in TypeScript: DDD from the workshop to the tests.',
+    },
+    datePublished: '2026-12-09',
+    body: {
+      fr: domainDrivenDesignFr,
+      en: domainDrivenDesignEn,
+    },
+  },
   {
     slug: 'generative-ai-without-the-hype',
     title: {

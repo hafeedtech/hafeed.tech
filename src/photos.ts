@@ -126,6 +126,17 @@ const PUBLICATIONS_PHOTO = fromCommons({
 // One per article, in the order of ARTICLES (src/content.ts).
 const ARTICLE_PHOTOS: ReadonlyArray<Photo> = [
   fromCommons({
+    hashPath: 'c/c3',
+    fileName: 'Biblioth%C3%A8que_nationale_de_France_Salle_Labrouste.jpg',
+    width: 1920,
+    place: {
+      fr: 'Salle Labrouste, BnF Richelieu',
+      en: 'Salle Labrouste, BnF Richelieu library',
+    },
+    author: 'Stefan Drößler',
+    license: 'CC BY 4.0',
+  }),
+  fromCommons({
     hashPath: '4/44',
     fileName: 'Salle_de_lecture_de_la_Bibliotheque_Mazarine_Paris_n1.jpg',
     width: 1920,

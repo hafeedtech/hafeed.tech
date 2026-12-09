@@ -7,6 +7,7 @@ import { Array, Match, Option, pipe } from 'effect'
 import {
   ARTICLES_COLUMN,
   articleAt,
+  articleMarkdown,
   articleMeta,
   articlePosition,
 } from './articles'
@@ -271,7 +272,7 @@ const articleBody = (
   '',
   `> ${localize(language, article.summary)}`,
   '',
-  localize(language, article.body).trim(),
+  articleMarkdown(article, language).trim(),
   '',
   `[${localize(language, UI.allArticles)}](${absolute(pagePath({ column: ARTICLES_COLUMN, row: 0 }))}) · [${localize(language, UI.contactMe)}](${absolute(pagePath(CONTACT_POSITION))})`,
 ]

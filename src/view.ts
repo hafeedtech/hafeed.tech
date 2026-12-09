@@ -3,13 +3,19 @@ import { type View } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 import { Popover } from 'effect/ui/kit'
 
-import { type Block, type Inline } from './articleMarkdown'
+import {
+  type Block,
+  type DiagramCell,
+  type Inline,
+  codeLines,
+} from './articleMarkdown'
 import {
   ARTICLES_COLUMN,
   articleAt,
   articleBlocks,
   articleMeta,
   articlePosition,
+  codeBlockId,
   remainingLabel,
 } from './articles'
 import { CenterCurrentSection, FocusOnMount, RunLogoCarousel } from './carousel'
@@ -31,7 +37,7 @@ import {
   isPlaceholderLink,
   localize,
 } from './content'
-import { UI } from './copy'
+import { NOTE_KIND_NAMES, UI } from './copy'
 import {
   type Direction,
   HOME,
@@ -42,7 +48,7 @@ import {
   linearIndex,
 } from './grid'
 import { type Logo, type LogoKind, type SelectedLogo } from './logos'
-import { type Model } from './main'
+import { type CopyFeedback, type Model } from './main'
 import { Message } from './message'
 import { ListenForPageInput } from './pageInput'
 import { ALL_PHOTOS, type Photo, photoFor } from './photos'
@@ -691,6 +697,11 @@ const inlineView = (language: Language, inline: Inline, h: H): Input =>
     Match.tag('Text', ({ text }) => text),
     Match.tag('Strong', ({ text }) => h.strong(text)),
     Match.tag('Emphasis', ({ text }) => h.em(text)),
+    Match.tag('Code', ({ text }) => h.code(text)),
+    // The dot of colour next to the words is drawn by CSS.
+    Match.tag('Swatch', ({ kind, text }) =>
+      h.strong.class('swatch').attr('data-kind', kind).children(text),
+    ),
     Match.tag('Link', ({ text, url }) =>
       url.startsWith('http')
         ? h.a
@@ -714,8 +725,178 @@ const inlinesView = (
 ): ReadonlyArray<Input> =>
   Array.map(inlines, inline => inlineView(language, inline, h))
 
+// CODE BLOCKS
+
+// The fence's language as the header names it when the code has no file name.
+const CODE_LANGUAGE_NAME: Readonly<Record<string, string>> = {
+  typescript: 'TypeScript',
+  ts: 'TypeScript',
+  javascript: 'JavaScript',
+  js: 'JavaScript',
+  json: 'JSON',
+  css: 'CSS',
+  html: 'HTML',
+  sh: 'Shell',
+  bash: 'Shell',
+}
+
+type CodeBlock = Extract<Block, { _tag: 'CodeBlock' }>
+
+const copyButtonText = (
+  language: Language,
+  maybeOutcome: Option.Option<CopyFeedback['outcome']>,
+): string =>
+  localize(
+    language,
+    Option.match(maybeOutcome, {
+      onNone: () => UI.copyCode,
+      onSome: outcome =>
+        outcome === 'Copied' ? UI.codeCopied : UI.codeCopyFailed,
+    }),
+  )
+
+// A code block: its file name (or language), a Copy button, and the code with
+// numbered lines. The numbers are drawn by CSS counters, so neither a
+// selection nor the Copy button picks them up. The code scrolls sideways when
+// a line is wider than the column; it takes focus so the keyboard can scroll
+// it too.
+const codeBlockView = (
+  language: Language,
+  id: string,
+  { language: codeLanguage, title, code }: CodeBlock,
+  maybeCopyFeedback: Option.Option<CopyFeedback>,
+  h: H,
+): Content => {
+  const heading = Option.getOrElse(
+    title,
+    () =>
+      CODE_LANGUAGE_NAME[codeLanguage] ??
+      localize(language, UI.codeFallbackTitle),
+  )
+  const maybeOutcome = pipe(
+    maybeCopyFeedback,
+    Option.filter(feedback => feedback.id === id),
+    Option.map(feedback => feedback.outcome),
+  )
+  return h.figure
+    .class('code-block')
+    .attr('data-code-block', id)
+    .children(
+      h.figcaption.class('code-title').children(heading),
+      h.button
+        .attr('type', 'button')
+        .class('code-copy')
+        // Idle, the name says which code it copies; after a click the button
+        // reads as what it shows ("Copié").
+        .attr(
+          'aria-label',
+          Option.isNone(maybeOutcome)
+            ? `${localize(language, UI.copyCodeLabel)}${heading}`
+            : undefined,
+        )
+        .attr(
+          'data-outcome',
+          Option.getOrElse(maybeOutcome, () => undefined),
+        )
+        .on('click', Message.ClickedCopyCode({ id, code }))
+        .children(copyButtonText(language, maybeOutcome)),
+      h.pre
+        .attr('tabindex', '0')
+        .attr('data-code-scroll', '')
+        .class('code-scroll')
+        .children(
+          h.code.children(
+            Array.intersperse(
+              Array.map(codeLines(code), (line): Input =>
+                h.span.class('code-line').children(line),
+              ),
+              '\n',
+            ),
+          ),
+        ),
+    )
+}
+
+type Diagram = Extract<Block, { _tag: 'Diagram' }>
+
+// In a narrow note, French punctuation must not start a line on its own.
+const unbreakable = (text: string): string =>
+  text.replace(/ ([:;?!»])/g, '\u00a0$1').replace(/« /g, '«\u00a0')
+
+const diagramCellView = (language: Language, cell: DiagramCell, h: H): Input =>
+  Match.value(cell).pipe(
+    Match.tag('Empty', () => h.span.class('diagram-cell')),
+    Match.tag('Connector', ({ text: arrow }) =>
+      h.span.class('diagram-cell diagram-connector').children(arrow),
+    ),
+    Match.tag('Label', ({ text: label }) =>
+      h.span.class('diagram-cell diagram-label').children(unbreakable(label)),
+    ),
+    Match.tag('Note', ({ kind, text: note }) =>
+      h.span
+        .class('diagram-cell note')
+        .attr('data-kind', kind)
+        .children(
+          // Colour never says alone what a note is: its kind is written
+          // on it.
+          h.span
+            .class('note-kind')
+            .children(localize(language, NOTE_KIND_NAMES[kind])),
+          h.span.class('note-text').children(unbreakable(note)),
+        ),
+    ),
+    Match.exhaustive,
+  )
+
+// A diagram: rows of sticky notes on a grid, read as one image (its
+// description is the `alt` of the fence), with its caption below. A grid
+// wider than the column scrolls sideways, like code, and takes focus so the
+// keyboard can scroll it too; the names of the rows stay in place.
+const diagramView = (
+  language: Language,
+  { title, alt, columns, rows }: Diagram,
+  h: H,
+): Content => {
+  const hasLanes = Array.some(rows, row => row.lane !== '')
+  const caption = Option.getOrElse(title, () => localize(language, UI.diagram))
+  return h.figure.class('diagram').children(
+    h.div
+      .class('diagram-scroll')
+      .attr('tabindex', '0')
+      .attr('data-code-scroll', '')
+      .attr('role', 'img')
+      .attr(
+        'aria-label',
+        Option.getOrElse(alt, () => caption),
+      )
+      .children(
+        h.div
+          .class('diagram-grid')
+          .attr('data-lanes', hasLanes ? '' : undefined)
+          .style({ '--diagram-columns': `${columns}` })
+          .children(
+            Array.flatMap(rows, (row): ReadonlyArray<Input> => [
+              ...(hasLanes
+                ? [h.span.class('diagram-lane').children(row.lane)]
+                : []),
+              ...Array.map(row.cells, cell =>
+                diagramCellView(language, cell, h),
+              ),
+            ]),
+          ),
+      ),
+    h.figcaption.class('diagram-caption').children(caption),
+  )
+}
+
 // Article headings sit under the panel's h1: `##` is h2, `###` is h3.
-const blockView = (language: Language, block: Block, h: H): Content =>
+const blockView = (
+  language: Language,
+  id: string,
+  block: Block,
+  maybeCopyFeedback: Option.Option<CopyFeedback>,
+  h: H,
+): Content =>
   Match.value(block).pipe(
     Match.tag('Heading', ({ level, inlines }) =>
       level === 2
@@ -734,6 +915,10 @@ const blockView = (language: Language, block: Block, h: H): Content =>
       )
       return ordered ? h.ol(listItems) : h.ul(listItems)
     }),
+    Match.tag('CodeBlock', codeBlock =>
+      codeBlockView(language, id, codeBlock, maybeCopyFeedback, h),
+    ),
+    Match.tag('Diagram', diagram => diagramView(language, diagram, h)),
     Match.exhaustive,
   )
 
@@ -742,6 +927,7 @@ const articlePanel = (
   article: Article,
   index: number,
   banner: Input,
+  maybeCopyFeedback: Option.Option<CopyFeedback>,
   h: H,
 ): Content =>
   h.article.class('w-full').children(
@@ -756,8 +942,14 @@ const articlePanel = (
     h.div
       .class('prose mt-10')
       .children(
-        Array.map(articleBlocks(article, language), block =>
-          blockView(language, block, h),
+        Array.map(articleBlocks(article, language), (block, blockIndex) =>
+          blockView(
+            language,
+            codeBlockId(article, blockIndex),
+            block,
+            maybeCopyFeedback,
+            h,
+          ),
         ),
       ),
     h.div.class('rule mt-12 flex flex-wrap items-center gap-3 pt-6').children(
@@ -888,6 +1080,7 @@ const panelContent = (
   isCarouselPaused: boolean,
   brandTypingCount: number,
   isNameCardOpen: boolean,
+  maybeCopyFeedback: Option.Option<CopyFeedback>,
   sectionId: SectionId,
   row: number,
   articleBanner: Input,
@@ -915,7 +1108,14 @@ const panelContent = (
         Option.match({
           onNone: () => publicationsPanel(language, h),
           onSome: article =>
-            articlePanel(language, article, row - 1, articleBanner, h),
+            articlePanel(
+              language,
+              article,
+              row - 1,
+              articleBanner,
+              maybeCopyFeedback,
+              h,
+            ),
         }),
       ),
     ),
@@ -1054,6 +1254,7 @@ const panelView = (
                 model.isCarouselPaused,
                 model.brandTypingCount,
                 model.isNameCardOpen,
+                model.maybeCopyFeedback,
                 sectionId,
                 row,
                 isReading ? maybeFigure('Banner') : null,
@@ -1520,6 +1721,22 @@ export const view = (h: H, model: Model): Content => {
                     model.position.column,
                     model.position.row,
                   ),
+            ),
+          // Says the outcome of a code block's Copy button.
+          h.p
+            .attr('role', 'status')
+            .class('sr-only')
+            .children(
+              Option.match(model.maybeCopyFeedback, {
+                onNone: () => '',
+                onSome: ({ outcome }) =>
+                  localize(
+                    model.language,
+                    outcome === 'Copied'
+                      ? UI.codeCopiedStatus
+                      : UI.codeCopyFailedStatus,
+                  ),
+              }),
             ),
         ),
       logoOverlayView(model, h),

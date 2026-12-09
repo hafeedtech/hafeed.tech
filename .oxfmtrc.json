@@ -22,6 +22,7 @@
     "node_modules",
     "dist",
     "repos",
+    "src/articles/*.md",
     "*.tsbuildinfo",
     "pnpm-lock.yaml"
   ]
