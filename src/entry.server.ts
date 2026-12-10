@@ -4,6 +4,7 @@ import type { HtmlServer } from 'effect/ui/html'
 import { layerHttp } from 'effect/ui/html/HtmlServerHttp'
 import { document } from 'virtual:effect/ui/document'
 
+import { ANALYTICS } from './analytics'
 import { FONT_STYLESHEETS } from './fonts'
 import { App, type Model } from './main'
 import { ALL_PATHS, AppRoute } from './route'
@@ -24,6 +25,7 @@ const HEAD = [
   '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>',
   '<link rel="preconnect" href="https://upload.wikimedia.org">',
   ...FONT_STYLESHEETS.map(url => `<link rel="stylesheet" href="${url}">`),
+  ANALYTICS,
 ].join('')
 
 const isNotFound = (maybeModel: Model | undefined): boolean =>
