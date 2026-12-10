@@ -66,6 +66,7 @@ const articleRow = (slug: string): number =>
 
 const GENERATIVE_AI = 'generative-ai-without-the-hype'
 const DOMAIN_DRIVEN_DESIGN = 'domain-driven-design-from-sticky-notes-to-code'
+const RIEMANN_HYPOTHESIS = 'from-the-factorial-to-the-riemann-hypothesis'
 
 describe('view', () => {
   it.effect('shows a theme toggle', () =>
@@ -311,7 +312,7 @@ describe('view', () => {
         position: { column: 3, row: articleRow(GENERATIVE_AI) },
       })
       articleMounted(s)
-        .expect(text('02 / 02', { exact: false }))
+        .expect(text('03 / 03', { exact: false }))
         .toExist()
         .expect(
           role('link', {
@@ -589,6 +590,259 @@ describe('diagrams', () => {
         )
         .toExist()
     }),
+  )
+})
+
+describe('formulas', () => {
+  const riemannArticle: Model = {
+    ...initialModel,
+    position: { column: 3, row: articleRow(RIEMANN_HYPOTHESIS) },
+  }
+  // A formula is found by its name: what a screen reader says of it.
+  const formula = (name: string) =>
+    Locator.and(
+      Locator.className('math'),
+      Locator.attr('role', 'img'),
+      Locator.attr('aria-label', name),
+    )
+  const zetaSeries = formula('ζ(s) = ∑_(n=1)^∞ 1/(n^s)')
+
+  it.effect('a formula is one image, named in plain characters', () =>
+    Effect.gen(function* () {
+      const s = yield* sceneOf(riemannArticle)
+      articleMounted(s)
+        .expect(zetaSeries)
+        .toHaveCount(1)
+        // On its own lines, it scrolls sideways when it is wider than the
+        // column, and swipes inside it stay in the formula.
+        .expect(
+          Locator.inside(
+            Locator.and(
+              Locator.className('math-display'),
+              Locator.attr('data-code-scroll', ''),
+            ),
+            zetaSeries,
+          ),
+        )
+        .toExist()
+        // The sum carries its limits, the fraction its bar.
+        .expect(Locator.inside(zetaSeries, Locator.className('math-limits')))
+        .toHaveCount(1)
+        .expect(Locator.inside(zetaSeries, Locator.className('math-bar')))
+        .toHaveCount(1)
+        .expect(Locator.inside(zetaSeries, Locator.tag('sup')))
+        .toHaveText('s')
+    }),
+  )
+
+  it.effect('a formula sits in a line of text', () =>
+    Effect.gen(function* () {
+      const s = yield* sceneOf(riemannArticle)
+      articleMounted(s)
+        .expect(
+          Locator.inside(
+            Locator.tag('p'),
+            formula('Γ(1) = ∫_0^(+∞) e^(−t) dt = 1'),
+          ),
+        )
+        .toExist()
+    }),
+  )
+
+  it.effect('an integral sign is tall, and taller in a displayed formula', () =>
+    Effect.gen(function* () {
+      const s = yield* sceneOf(riemannArticle)
+      const gamma = formula('Γ(x) = ∫_0^(+∞) t^(x−1) e^(−t) dt')
+      const gammaOfOne = formula('Γ(1) = ∫_0^(+∞) e^(−t) dt = 1')
+      const integral = Locator.className('math-integral')
+      const displayed = Locator.and(integral, Locator.attr('data-display', ''))
+      articleMounted(s)
+        .expect(Locator.inside(gamma, displayed))
+        .toHaveText('∫')
+        // Its bounds are set against it: the lower one under its foot.
+        .expect(
+          Locator.inside(
+            gamma,
+            Locator.and(
+              Locator.className('math-scripted'),
+              Locator.attr('data-integral', 'display'),
+            ),
+          ),
+        )
+        .toHaveCount(1)
+        // A smaller sign has its bounds closer.
+        .expect(
+          Locator.inside(
+            gammaOfOne,
+            Locator.and(
+              Locator.className('math-scripted'),
+              Locator.attr('data-integral', 'text'),
+            ),
+          ),
+        )
+        .toHaveCount(1)
+        // In a sentence it is a sign of its own too, of another size.
+        .expect(Locator.inside(gammaOfOne, integral))
+        .toHaveText('∫')
+        .expect(Locator.inside(gammaOfOne, displayed))
+        .toHaveCount(0)
+    }),
+  )
+
+  it.effect('delimiters and radicals stretch: they are drawn, not typed', () =>
+    Effect.gen(function* () {
+      const s = yield* sceneOf(riemannArticle)
+      const stirling = formula('n! ∼_(n→+∞) √(2πn) (n/e)^n')
+      articleMounted(s)
+        .expect(
+          Locator.inside(
+            stirling,
+            Locator.and(
+              Locator.tag('svg'),
+              Locator.className('math-stretchy'),
+              Locator.attr('preserveAspectRatio', 'none'),
+              // A drawing inside an image that already has its name.
+              Locator.attr('aria-hidden', 'true'),
+            ),
+          ),
+        )
+        // The radical and the two parentheses.
+        .toHaveCount(3)
+        .expect(Locator.inside(stirling, Locator.className('math-radicand')))
+        .toHaveCount(1)
+        .expect(Locator.inside(stirling, Locator.className('math-scripts')))
+        .toHaveText('n')
+        // The equivalence holds as n grows: written under its sign.
+        .expect(Locator.inside(stirling, Locator.className('math-under')))
+        .toHaveText('∼n→+∞')
+        // A sign floats above the line, where a word sits on it: what is
+        // under it comes closer.
+        .expect(
+          Locator.inside(
+            stirling,
+            Locator.and(
+              Locator.className('math-under'),
+              Locator.attr('data-sign', ''),
+            ),
+          ),
+        )
+        .toHaveCount(1)
+    }),
+  )
+
+  it.effect('no formula is shown as an error', () =>
+    Effect.gen(function* () {
+      const s = yield* sceneOf(riemannArticle)
+      articleMounted(s)
+        .expect(Locator.className('math'))
+        .toExist()
+        .expect(Locator.className('math-error'))
+        .toHaveCount(0)
+    }),
+  )
+})
+
+describe('plots', () => {
+  const riemannArticle: Model = {
+    ...initialModel,
+    position: { column: 3, row: articleRow(RIEMANN_HYPOTHESIS) },
+  }
+  const plots = Locator.className('plot')
+  const plotCalled = (caption: string) =>
+    Locator.make(`the plot captioned "${caption}"`, root =>
+      Locator.all(root, plots).filter(
+        plot =>
+          Locator.all(
+            plot,
+            Locator.and(Locator.tag('figcaption'), text(caption)),
+          ).length > 0,
+      ),
+    )
+  const gammaPlot = plotCalled("La fonction Gamma sur l'axe réel")
+  const planePlot = plotCalled('Les zéros de dzêta dans le plan complexe')
+
+  it.effect('a plot is one described image, with a caption', () =>
+    Effect.gen(function* () {
+      const s = yield* sceneOf(riemannArticle)
+      articleMounted(s)
+        .expect(plots)
+        .toHaveCount(6)
+        .expect(gammaPlot)
+        .toHaveCount(1)
+        .expect(
+          Locator.inside(
+            gammaPlot,
+            Locator.and(
+              Locator.attr('role', 'img'),
+              Locator.attr('aria-label', /Gamma.*factorielle/),
+            ),
+          ),
+        )
+        .toHaveCount(1)
+    }),
+  )
+
+  it.effect('the curve is an SVG path; dots and words are placed over it', () =>
+    Effect.gen(function* () {
+      const s = yield* sceneOf(riemannArticle)
+      articleMounted(s)
+        .expect(
+          Locator.inside(
+            gammaPlot,
+            Locator.and(Locator.tag('path'), Locator.className('plot-curve')),
+          ),
+        )
+        .toHaveCount(1)
+        // 0!, 1!, 2! and 3!, and Γ(3/2).
+        .expect(Locator.inside(gammaPlot, Locator.className('plot-dot')))
+        .toHaveCount(5)
+        .expect(
+          Locator.inside(
+            gammaPlot,
+            Locator.and(Locator.className('plot-label'), text('3! = 6')),
+          ),
+        )
+        .toExist()
+        .expect(
+          Locator.inside(
+            gammaPlot,
+            Locator.and(Locator.className('plot-tick-x'), text('−2')),
+          ),
+        )
+        .toHaveAttribute('style', /left:/)
+    }),
+  )
+
+  it.effect(
+    'the critical strip is a band, the critical line a dashed line',
+    () =>
+      Effect.gen(function* () {
+        const s = yield* sceneOf(riemannArticle)
+        articleMounted(s)
+          .expect(Locator.inside(planePlot, Locator.className('plot-band')))
+          .toHaveCount(1)
+          .expect(
+            Locator.inside(
+              planePlot,
+              Locator.and(
+                Locator.className('plot-rule'),
+                Locator.attr('data-stroke', 'dashed'),
+              ),
+            ),
+          )
+          .toHaveCount(1)
+          // The pole at 1 is a hollow dot.
+          .expect(
+            Locator.inside(
+              planePlot,
+              Locator.and(
+                Locator.className('plot-dot'),
+                Locator.attr('data-open', ''),
+              ),
+            ),
+          )
+          .toHaveCount(1)
+      }),
   )
 })
 

@@ -3,18 +3,26 @@
 // with the HTML builder, so article text never goes through innerHTML.
 //
 // Blocks: `##` / `###` headings, paragraphs, `-` and `1.` lists, `>` quotes,
-// fenced code (```language title="file name") and diagrams made of sticky
-// notes (```diagram title="caption" alt="description").
-// Inline: `**strong**`, `*emphasis*`, `[text](url)`, `` `code` `` and a
-// colour name written in the colour of a kind of note: `{event: orange}`.
+// fenced code (```language title="file name"), diagrams made of sticky
+// notes (```diagram title="caption" alt="description"), plots of curves
+// (```plot title="caption" alt="description", see src/plot.ts) and formulas
+// on their own lines, between two `$$`.
+// Inline: `**strong**`, `*emphasis*`, `[text](url)`, `` `code` ``, a formula
+// in LaTeX between two `$` (see src/math.ts) and a colour name written in
+// the colour of a kind of note: `{event: orange}`.
 
 import { Array, Option, pipe } from 'effect'
+
+import { type MathNodes, parseMath } from './math'
+import { type Plot, parsePlot } from './plot'
 
 export type Inline =
   | Readonly<{ _tag: 'Text'; text: string }>
   | Readonly<{ _tag: 'Strong'; text: string }>
   | Readonly<{ _tag: 'Emphasis'; text: string }>
   | Readonly<{ _tag: 'Code'; text: string }>
+  // A formula in a line of text. `text` is its LaTeX source.
+  | Readonly<{ _tag: 'Math'; text: string; nodes: MathNodes }>
   // Words in the colour of a kind of sticky note, next to a dot of its paper.
   | Readonly<{ _tag: 'Swatch'; kind: NoteKind; text: string }>
   | Readonly<{ _tag: 'Link'; text: string; url: string }>
@@ -88,12 +96,23 @@ export type Block =
       columns: number
       rows: ReadonlyArray<DiagramRow>
     }>
+  // A formula on its own lines. `source` is its LaTeX.
+  | Readonly<{ _tag: 'Math'; source: string; nodes: MathNodes }>
+  | Readonly<{
+      _tag: 'Plot'
+      title: Option.Option<string>
+      alt: Option.Option<string>
+      plot: Plot
+    }>
 
 // INLINE
 
 // Code spans come first: what sits between backticks is never emphasis.
+// Then formulas: a `$` opens one when a character follows it and closes it
+// when a character precedes it, so that `5 $ or 6 $` stays text. What is
+// between them is LaTeX, where `*`, `_` and `[` are not Markdown.
 const INLINE_PATTERN =
-  /`([^`]+)`|\{([a-z]+):\s*([^{}]+)\}|\*\*([^*]+)\*\*|\*([^*\s][^*]*)\*|\[([^\]]+)\]\(([^)\s]+)\)/g
+  /`([^`]+)`|(?<![\w$\\])\$([^$\s](?:[^$]*[^$\s])?)\$(?![\w$])|\{([a-z]+):\s*([^{}]+)\}|\*\*([^*]+)\*\*|\*([^*\s][^*]*)\*|\[([^\]]+)\]\(([^)\s]+)\)/g
 
 // The same colour name, alone: `{event: orange}`.
 const SWATCH = /\{([a-z]+):\s*([^{}]+)\}/g
@@ -113,6 +132,7 @@ export const parseInline = (text: string): ReadonlyArray<Inline> => {
     const [
       whole,
       code,
+      math,
       swatchKind,
       swatchText,
       strong,
@@ -122,6 +142,8 @@ export const parseInline = (text: string): ReadonlyArray<Inline> => {
     ] = match
     if (code !== undefined) {
       inlines.push({ _tag: 'Code', text: code })
+    } else if (math !== undefined) {
+      inlines.push({ _tag: 'Math', text: math, nodes: parseMath(math, false) })
     } else if (swatchKind !== undefined && swatchText !== undefined) {
       inlines.push(
         isNoteKind(swatchKind)
@@ -255,6 +277,11 @@ const fenceOf = (line: string): Option.Option<Fence> =>
 //   Events | event: Account opened | → | event: Money deposited
 
 export const DIAGRAM_LANGUAGE = 'diagram'
+export const PLOT_LANGUAGE = 'plot'
+
+// A formula on its own lines opens and closes with `$$`, alone on a line or
+// around a formula that fits on one.
+const MATH_FENCE = '$$'
 
 const NOTE = /^([a-z]+):\s+(.+)$/
 const CONNECTOR = /^[→←↑↓↗↘↖↙+=]$/
@@ -302,6 +329,7 @@ const parseDiagram = (
 
 type Chunk =
   | Readonly<{ _tag: 'Lines'; lines: ReadonlyArray<Line> }>
+  | Readonly<{ _tag: 'Math'; source: string }>
   | Readonly<{ _tag: 'Fenced'; fence: Fence; lines: ReadonlyArray<string> }>
 
 export const parseArticle = (source: string): ReadonlyArray<Block> => {
@@ -311,6 +339,7 @@ export const parseArticle = (source: string): ReadonlyArray<Block> => {
   let current: Array<Line> = []
   let maybeFence: Option.Option<Fence> = Option.none()
   let fenced: Array<string> = []
+  let maybeFormula: Option.Option<Array<string>> = Option.none()
   const flush = (): void => {
     if (current.length > 0) {
       chunks.push({ _tag: 'Lines', lines: current })
@@ -332,10 +361,35 @@ export const parseArticle = (source: string): ReadonlyArray<Block> => {
       }
       continue
     }
+    if (Option.isSome(maybeFormula)) {
+      if (text === MATH_FENCE) {
+        chunks.push({
+          _tag: 'Math',
+          source: Array.join(maybeFormula.value, ' '),
+        })
+        maybeFormula = Option.none()
+      } else {
+        maybeFormula.value.push(text)
+      }
+      continue
+    }
     const opening = fenceOf(raw)
     if (Option.isSome(opening)) {
       flush()
       maybeFence = opening
+    } else if (text === MATH_FENCE) {
+      flush()
+      maybeFormula = Option.some([])
+    } else if (
+      text.length > 2 * MATH_FENCE.length &&
+      text.startsWith(MATH_FENCE) &&
+      text.endsWith(MATH_FENCE)
+    ) {
+      flush()
+      chunks.push({
+        _tag: 'Math',
+        source: text.slice(MATH_FENCE.length, -MATH_FENCE.length).trim(),
+      })
     } else if (text === '') {
       flush()
     } else if (HEADING.test(text)) {
@@ -349,29 +403,61 @@ export const parseArticle = (source: string): ReadonlyArray<Block> => {
   if (Option.isSome(maybeFence)) {
     closeFence(maybeFence.value)
   }
+  if (Option.isSome(maybeFormula)) {
+    chunks.push({ _tag: 'Math', source: Array.join(maybeFormula.value, ' ') })
+  }
   flush()
-  return Array.flatMap(chunks, (chunk): ReadonlyArray<Block> =>
-    chunk._tag === 'Lines'
-      ? parseChunk(chunk.lines)
-      : chunk.fence.language === DIAGRAM_LANGUAGE
-        ? [parseDiagram(chunk.fence, chunk.lines)]
-        : [
-            {
-              _tag: 'CodeBlock',
-              language: chunk.fence.language,
-              title: chunk.fence.title,
-              code: Array.join(chunk.lines, '\n'),
-            },
-          ],
-  )
+  return Array.flatMap(chunks, (chunk): ReadonlyArray<Block> => {
+    if (chunk._tag === 'Lines') {
+      return parseChunk(chunk.lines)
+    }
+    if (chunk._tag === 'Math') {
+      return [
+        {
+          _tag: 'Math',
+          source: chunk.source,
+          nodes: parseMath(chunk.source, true),
+        },
+      ]
+    }
+    if (chunk.fence.language === DIAGRAM_LANGUAGE) {
+      return [parseDiagram(chunk.fence, chunk.lines)]
+    }
+    if (chunk.fence.language === PLOT_LANGUAGE) {
+      return [
+        {
+          _tag: 'Plot',
+          title: chunk.fence.title,
+          alt: chunk.fence.alt,
+          plot: parsePlot(chunk.lines),
+        },
+      ]
+    }
+    return [
+      {
+        _tag: 'CodeBlock',
+        language: chunk.fence.language,
+        title: chunk.fence.title,
+        code: Array.join(chunk.lines, '\n'),
+      },
+    ]
+  })
 }
 
-// The article as plain Markdown, for readers that render no diagram (the
-// Markdown versions of the pages, the word count): each diagram becomes its
-// caption and its description, and a colour name is plain bold text.
-export const withoutDiagrams = (
+export type FigureKind = typeof DIAGRAM_LANGUAGE | typeof PLOT_LANGUAGE
+
+const figureKind = (language: string): Option.Option<FigureKind> =>
+  language === DIAGRAM_LANGUAGE || language === PLOT_LANGUAGE
+    ? Option.some(language)
+    : Option.none()
+
+// The article as plain Markdown, for readers that draw nothing (the
+// Markdown versions of the pages, the word count): each diagram and each
+// plot becomes its caption and its description, and a colour name is plain
+// bold text. Formulas stay in LaTeX, which is how they are written anyway.
+export const withoutFigures = (
   source: string,
-  describe: (title: string, alt: string) => string,
+  describe: (kind: FigureKind, title: string, alt: string) => string,
 ): string => {
   const kept: Array<string> = []
   let isInDiagram = false
@@ -388,10 +474,14 @@ export const withoutDiagrams = (
       continue
     }
     const opening = fenceOf(raw)
-    if (Option.isSome(opening) && opening.value.language === DIAGRAM_LANGUAGE) {
+    const maybeKind = Option.flatMap(opening, fence =>
+      figureKind(fence.language),
+    )
+    if (Option.isSome(opening) && Option.isSome(maybeKind)) {
       isInDiagram = true
       kept.push(
         describe(
+          maybeKind.value,
           Option.getOrElse(opening.value.title, () => ''),
           Option.getOrElse(opening.value.alt, () => ''),
         ),

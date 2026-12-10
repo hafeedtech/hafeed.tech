@@ -59,8 +59,10 @@ import {
   markdownPathForUrl,
   pageMarkdown,
 } from './markdown'
+import { mathErrors, mathShape, parseMath } from './math'
 import { isTerminalToggleKey } from './pageInput'
 import { photoFor } from './photos'
+import { plotShape } from './plot'
 import {
   ALL_PATHS,
   AppRoute,
@@ -91,6 +93,10 @@ import {
   resolvePath,
   runCommand,
 } from './terminal'
+
+const riemannArticle = ARTICLES.find(
+  article => article.slug === 'from-the-factorial-to-the-riemann-hypothesis',
+)!
 
 const at = (column: number, row: number): Model => ({
   ...initialModel,
@@ -125,6 +131,13 @@ const moved = (s: AppStory): AppStory =>
 describe('grid', () => {
   test('has one column per section', () => {
     expect(COLUMN_SIZES.length).toBe(SECTIONS.length)
+  })
+
+  test('every article has its own photo', () => {
+    Array.forEach(ARTICLES, (article, index) => {
+      expect(Option.isSome(photoFor(3, index + 1)), article.slug).toBe(true)
+    })
+    expect(Option.isNone(photoFor(3, ARTICLES.length + 1))).toBe(true)
   })
 
   test('has four roles, each with its own photo', () => {
@@ -181,6 +194,7 @@ describe('grid', () => {
       '/expertise/ai',
       '/technologies',
       '/writing',
+      '/writing/from-the-factorial-to-the-riemann-hypothesis',
       '/writing/domain-driven-design-from-sticky-notes-to-code',
       '/writing/generative-ai-without-the-hype',
       '/clients',
@@ -785,6 +799,299 @@ describe('articles', () => {
     ])
   })
 
+  test('a formula between two $ is LaTeX; a lone $ stays text', () => {
+    const [paragraph] = parseArticle(
+      'Soit $x^2$, à 5 $ ou 6 $ près ; `$y$` reste du code et $a*b*c$ un produit.',
+    )
+    expect(paragraph?._tag).toBe('Paragraph')
+    const inlines = paragraph?._tag === 'Paragraph' ? paragraph.inlines : []
+    expect(Array.map(inlines, inline => [inline._tag, inline.text])).toEqual([
+      ['Text', 'Soit '],
+      ['Math', 'x^2'],
+      ['Text', ', à 5 $ ou 6 $ près ; '],
+      ['Code', '$y$'],
+      ['Text', ' reste du code et '],
+      ['Math', 'a*b*c'],
+      ['Text', ' un produit.'],
+    ])
+    const [, formula] = inlines
+    expect(formula?._tag === 'Math' ? formula.nodes : []).toEqual(
+      parseMath('x^2', false),
+    )
+  })
+
+  test('an amount in dollars is not a formula', () => {
+    const tagsOf = (text: string) => {
+      const [paragraph] = parseArticle(text)
+      return Array.map(
+        paragraph?._tag === 'Paragraph' ? paragraph.inlines : [],
+        inline => inline._tag,
+      )
+    }
+    Array.forEach(
+      [
+        'It costs $5 and $10.',
+        'a $5-$10 range',
+        'between $5 and US$10 today',
+        'a ratio ($5/$10)',
+        'le prix : 5$, puis 6$.',
+        'Soit $$x$$ ici',
+      ],
+      text => {
+        expect(tagsOf(text), text).toEqual(['Text'])
+      },
+    )
+    // A formula may touch punctuation, a hyphen or an apostrophe.
+    expect(tagsOf("Le $n$-ième terme ($u_n$), l'$x$ et «$z$».")).toEqual([
+      'Text',
+      'Math',
+      'Text',
+      'Math',
+      'Text',
+      'Math',
+      'Text',
+      'Math',
+      'Text',
+    ])
+  })
+
+  test('a formula on its own lines stands between two $$', () => {
+    const blocks = parseArticle(
+      [
+        'Avant.',
+        '$$',
+        '\\zeta(s) = \\sum_{n=1}^{\\infty}',
+        '\\frac{1}{n^s}',
+        '$$',
+        'Après, puis sur une ligne :',
+        '',
+        '$$ n! = n \\times (n-1)! $$',
+        '## Titre avec $\\zeta$',
+      ].join('\n'),
+    )
+    expect(Array.map(blocks, block => block._tag)).toEqual([
+      'Paragraph',
+      'Math',
+      'Paragraph',
+      'Math',
+      'Heading',
+    ])
+    const source = '\\zeta(s) = \\sum_{n=1}^{\\infty} \\frac{1}{n^s}'
+    // A displayed formula: its sum carries its limits above and below.
+    expect(blocks[1]).toEqual({
+      _tag: 'Math',
+      source,
+      nodes: parseMath(source, true),
+    })
+    expect(blocks[3]).toMatchObject({
+      _tag: 'Math',
+      source: 'n! = n \\times (n-1)!',
+    })
+    expect(blocks[4]).toMatchObject({
+      _tag: 'Heading',
+      inlines: [
+        { _tag: 'Text', text: 'Titre avec ' },
+        { _tag: 'Math', text: '\\zeta' },
+      ],
+    })
+  })
+
+  test('a formula left open runs to the end of the text', () => {
+    expect(parseArticle('$$\nx = 1')).toMatchObject([
+      { _tag: 'Math', source: 'x = 1' },
+    ])
+  })
+
+  test('the parser reads a plot into its curves, with caption and description', () => {
+    const [block] = parseArticle(
+      [
+        '```plot title="Une droite" alt="La droite y = x, de 0 à 1."',
+        'x: 0 1 | x',
+        'y: 0 1',
+        'curve: x',
+        'dots: (1, 1)',
+        '```',
+      ].join('\n'),
+    )
+    expect(block).toMatchObject({
+      _tag: 'Plot',
+      title: Option.some('Une droite'),
+      alt: Option.some('La droite y = x, de 0 à 1.'),
+      plot: {
+        errors: [],
+        xName: 'x',
+        dots: [{ left: 100, top: 0, isOpen: false }],
+      },
+    })
+    expect(block?._tag === 'Plot' ? block.plot.curves : []).toHaveLength(1)
+  })
+
+  test('the Markdown version keeps LaTeX and describes a plot instead of drawing it', () => {
+    const markdown = articleMarkdown(riemannArticle, 'fr')
+    expect(markdown).not.toContain('```plot')
+    expect(markdown).not.toContain('curve:')
+    expect(markdown).toContain("*Figure : La fonction Gamma sur l'axe réel.* ")
+    // Formulas stay as they are written, in a line and on their own lines.
+    expect(markdown).toContain('$3! = 6$')
+    expect(markdown).toContain(
+      '$$\n\\forall n \\in \\mathbb{N}, \\quad \\Gamma(n+1) = n!\n$$',
+    )
+    expect(markdown).toContain(
+      '$$\n\\zeta(s) = \\sum_{n=1}^{\\infty} \\frac{1}{n^s}\n$$',
+    )
+    expect(articleMarkdown(riemannArticle, 'en')).toContain(
+      '*Figure: The Gamma function on the real axis.* ',
+    )
+  })
+
+  // A formula that the reader of LaTeX does not understand is drawn as an
+  // error: none may reach a published article.
+  test('every formula of every article is understood', () => {
+    const inlineErrors = (inlines: ReadonlyArray<Inline>) =>
+      Array.flatMap(inlines, inline =>
+        inline._tag === 'Math'
+          ? Array.map(mathErrors(inline.nodes), error => [inline.text, error])
+          : [],
+      )
+    const errors = (block: Block): ReadonlyArray<unknown> =>
+      block._tag === 'Math'
+        ? Array.map(mathErrors(block.nodes), error => [block.source, error])
+        : block._tag === 'List'
+          ? Array.flatMap(block.items, inlineErrors)
+          : block._tag === 'Heading' ||
+              block._tag === 'Paragraph' ||
+              block._tag === 'Quote'
+            ? inlineErrors(block.inlines)
+            : []
+    Array.forEach(ARTICLES, article =>
+      Array.forEach(['fr', 'en'] as const, language => {
+        expect(
+          Array.flatMap(parseArticle(article.body[language]), errors),
+          `${article.slug} (${language})`,
+        ).toEqual([])
+      }),
+    )
+  })
+
+  test('every plot is read without error and has a caption and a description', () => {
+    Array.forEach(ARTICLES, article =>
+      Array.forEach(['fr', 'en'] as const, language => {
+        Array.forEach(parseArticle(article.body[language]), block => {
+          if (block._tag === 'Plot') {
+            const name = `${article.slug} (${language}): ${Option.getOrElse(block.title, () => 'untitled')}`
+            expect(block.plot.errors, name).toEqual([])
+            expect(Option.isSome(block.title), name).toBe(true)
+            expect(
+              Option.getOrElse(block.alt, () => '').length,
+              name,
+            ).toBeGreaterThan(80)
+            expect(
+              block.plot.curves.length + block.plot.dots.length,
+              name,
+            ).toBeGreaterThan(0)
+            // A curve that is never inside its plot draws nothing.
+            Array.forEach(block.plot.curves, curve => {
+              expect(curve.path, name).not.toBe('')
+            })
+          }
+        })
+      }),
+    )
+  })
+
+  // A formula in a sentence cannot be cut at the end of a line: a long one
+  // is wider than a phone, and the whole page then scrolls sideways.
+  test('a formula inside a sentence is short enough for a phone', () => {
+    Array.forEach(ARTICLES, article => {
+      Array.forEach(['fr', 'en'] as const, language => {
+        parseArticle(article.body[language]).forEach(block => {
+          const inlines =
+            block._tag === 'Paragraph' || block._tag === 'Quote'
+              ? block.inlines
+              : block._tag === 'List'
+                ? block.items.flat()
+                : []
+          inlines.forEach(inline => {
+            if (inline._tag === 'Math') {
+              expect(
+                inline.text.length,
+                `${article.slug} (${language}): move "${inline.text}" to a display block`,
+              ).toBeLessThanOrEqual(80)
+            }
+          })
+        })
+      })
+    })
+  })
+
+  // A fraction is drawn on two lines, numerator over denominator: `\frac`,
+  // never a slash. Only an exponent or an index, too small for that, may
+  // keep one.
+  test('a fraction is written with \\frac, not with a slash', () => {
+    const withoutScripts = (source: string) =>
+      source.replace(/[\^_]\{[^{}]*\}/g, '')
+    const sources = (block: Block): ReadonlyArray<string> => {
+      const ofInlines = (inlines: ReadonlyArray<Inline>) =>
+        Array.flatMap(inlines, inline =>
+          inline._tag === 'Math' ? [inline.text] : [],
+        )
+      return block._tag === 'Math'
+        ? [block.source]
+        : block._tag === 'List'
+          ? Array.flatMap(block.items, ofInlines)
+          : block._tag === 'Heading' ||
+              block._tag === 'Paragraph' ||
+              block._tag === 'Quote'
+            ? ofInlines(block.inlines)
+            : []
+    }
+    Array.forEach(ARTICLES, article => {
+      Array.forEach(['fr', 'en'] as const, language => {
+        const slashed = Array.filter(
+          Array.flatMap(parseArticle(article.body[language]), sources),
+          source => withoutScripts(source).includes('/'),
+        )
+        expect(slashed, `${article.slug} (${language})`).toEqual([])
+      })
+    })
+  })
+
+  test('the article on the Riemann hypothesis has its formulas and its plots', () => {
+    Array.forEach(['fr', 'en'] as const, language => {
+      const blocks = parseArticle(riemannArticle.body[language])
+      const count = (tag: Block['_tag']) =>
+        Array.filter(blocks, block => block._tag === tag).length
+      expect(count('Plot'), language).toBe(6)
+      expect(count('Math'), language).toBeGreaterThanOrEqual(15)
+      expect(count('Heading'), language).toBeGreaterThanOrEqual(8)
+    })
+  })
+
+  // Written as in a mathematics course: sets with their double-struck
+  // letter, quantifiers, and a sequence defined by a system behind a brace.
+  test('the article on the Riemann hypothesis uses the notation of a course', () => {
+    Array.forEach(['fr', 'en'] as const, language => {
+      const body = riemannArticle.body[language]
+      Array.forEach(
+        [
+          '\\mathbb{N}',
+          '\\mathbb{R}',
+          '\\mathbb{C}',
+          '\\forall',
+          '\\exists',
+          '\\begin{cases}',
+        ],
+        notation =>
+          expect(body, `${notation} (${language})`).toContain(notation),
+      )
+      // The factorial is defined by its first term and its recurrence, not
+      // by two equalities joined by a word.
+      expect(body, language).not.toMatch(/\\quad\\text\{(?:et|and)\}\\quad/)
+      // A set follows the words that name it, without parentheses.
+      expect(body, language).not.toMatch(/\(\$\\mathbb\{[A-Z]\}\$\)/)
+    })
+  })
+
   test('the Markdown version describes a diagram instead of drawing it', () => {
     const article = ARTICLES.find(
       candidate =>
@@ -865,36 +1172,52 @@ describe('articles', () => {
   // changes and the rendered elements are kept. Code is not translated, so a
   // block's place also names it for the Copy button (`codeBlockId`).
   test('the French and English bodies of an article have the same shape', () => {
-    const inlineShape = (inlines: ReadonlyArray<Inline>): string =>
-      Array.join(
-        Array.map(inlines, inline => inline._tag),
-        ' ',
+    const inlineShape = (inlines: ReadonlyArray<Inline>): unknown =>
+      Array.map(inlines, inline =>
+        inline._tag === 'Math'
+          ? [inline._tag, mathShape(inline.nodes)]
+          : inline._tag,
       )
     const shape = (block: Block): unknown =>
       block._tag === 'CodeBlock'
         ? block
-        : block._tag === 'Diagram'
-          ? // The same grid of the same notes; only their words change.
-            [
-              block._tag,
-              Option.isSome(block.title),
-              Option.isSome(block.alt),
-              Array.map(block.rows, row => [
-                row.lane !== '',
-                Array.map(row.cells, cell =>
-                  cell._tag === 'Note'
-                    ? cell.kind
-                    : cell._tag === 'Connector'
-                      ? cell.text
-                      : cell._tag,
-                ),
-              ]),
-            ]
-          : block._tag === 'List'
-            ? [block._tag, block.ordered, Array.map(block.items, inlineShape)]
-            : block._tag === 'Heading'
-              ? [block._tag, block.level, inlineShape(block.inlines)]
-              : [block._tag, inlineShape(block.inlines)]
+        : block._tag === 'Math'
+          ? // The same formula; only the words of a `\text{…}` change.
+            [block._tag, mathShape(block.nodes)]
+          : block._tag === 'Plot'
+            ? // The same curves at the same places; only the words change.
+              [
+                block._tag,
+                Option.isSome(block.title),
+                Option.isSome(block.alt),
+                plotShape(block.plot),
+              ]
+            : block._tag === 'Diagram'
+              ? // The same grid of the same notes; only their words change.
+                [
+                  block._tag,
+                  Option.isSome(block.title),
+                  Option.isSome(block.alt),
+                  Array.map(block.rows, row => [
+                    row.lane !== '',
+                    Array.map(row.cells, cell =>
+                      cell._tag === 'Note'
+                        ? cell.kind
+                        : cell._tag === 'Connector'
+                          ? cell.text
+                          : cell._tag,
+                    ),
+                  ]),
+                ]
+              : block._tag === 'List'
+                ? [
+                    block._tag,
+                    block.ordered,
+                    Array.map(block.items, inlineShape),
+                  ]
+                : block._tag === 'Heading'
+                  ? [block._tag, block.level, inlineShape(block.inlines)]
+                  : [block._tag, inlineShape(block.inlines)]
     Array.forEach(ARTICLES, article => {
       expect(
         Array.map(parseArticle(article.body.en), shape),

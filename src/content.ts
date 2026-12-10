@@ -2,6 +2,8 @@ import { Array, Schema } from 'effect'
 
 import domainDrivenDesignEn from './articles/domain-driven-design-from-sticky-notes-to-code.en.md?raw'
 import domainDrivenDesignFr from './articles/domain-driven-design-from-sticky-notes-to-code.fr.md?raw'
+import riemannHypothesisEn from './articles/from-the-factorial-to-the-riemann-hypothesis.en.md?raw'
+import riemannHypothesisFr from './articles/from-the-factorial-to-the-riemann-hypothesis.fr.md?raw'
 import generativeAiEn from './articles/generative-ai-without-the-hype.en.md?raw'
 import generativeAiFr from './articles/generative-ai-without-the-hype.fr.md?raw'
 import { type Logo, fromImage } from './logos'
@@ -706,6 +708,22 @@ export type Article = Readonly<{
 // TODO: relire et personnaliser les articles, ajuster les dates.
 // Most recent first.
 export const ARTICLES: ReadonlyArray<Article> = [
+  {
+    slug: 'from-the-factorial-to-the-riemann-hypothesis',
+    title: {
+      fr: 'De la factorielle à l’hypothèse de Riemann',
+      en: 'From the factorial to the Riemann hypothesis',
+    },
+    summary: {
+      fr: 'La factorielle, la fonction Gamma, la fonction dzêta et ses zéros : ce que dit l’hypothèse de Riemann, et ce que vaut sa preuve formelle de 2026.',
+      en: 'The factorial, the Gamma function, the zeta function and its zeros: what the Riemann hypothesis says, and what its 2026 formal proof is worth.',
+    },
+    datePublished: '2026-12-10',
+    body: {
+      fr: riemannHypothesisFr,
+      en: riemannHypothesisEn,
+    },
+  },
   {
     slug: 'domain-driven-design-from-sticky-notes-to-code',
     title: {

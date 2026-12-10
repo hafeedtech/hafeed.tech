@@ -11,6 +11,11 @@
 
   --font-sans: 'Inter Tight', 'Helvetica Neue', Helvetica, Arial, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  /* Formulas: a serif with italics, then the fonts a system has for the
+     symbols the first one lacks. */
+  --font-math:
+    'STIX Two Text', 'STIX Two Math', 'Cambria Math', 'Latin Modern Math',
+    'Times New Roman', serif;
 }
 
 /* TOKENS */
@@ -1673,6 +1678,496 @@ body {
     font-weight: 500;
     line-height: 1.5;
     color: var(--muted);
+  }
+
+  /* FORMULAS (articles): LaTeX drawn with HTML elements, see src/math.ts
+     and `mathView`. Lengths are in em so that a formula follows the size of
+     the text around it, in a paragraph as in a heading. */
+
+  .math {
+    font-family: var(--font-math);
+    font-size: 1.12em;
+    font-style: normal;
+    font-weight: 400;
+    font-variant-numeric: lining-nums;
+    letter-spacing: 0;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  /* A formula on its own lines. Wider than the column, it scrolls sideways,
+     like code. */
+  .math-display {
+    margin-block: 1.5em;
+    padding-block: 0.2em;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    text-align: center;
+  }
+
+  /* On a phone the longest lines of the articles must fit in the column. */
+  .math-display > .math {
+    display: inline-block;
+    font-size: 1.08em;
+  }
+
+  @media (min-width: 640px) {
+    .math-display > .math {
+      font-size: 1.22em;
+    }
+  }
+
+  /* The formula is centred, not what is inside it: the two bounds of an
+     integral start at the same place. */
+  .math-display > .math {
+    text-align: left;
+  }
+
+  .math i {
+    font-style: italic;
+  }
+
+  /* An italic letter leans over what follows the formula: the word after
+     it, or a closing parenthesis. */
+  .math > i:last-child {
+    padding-right: 0.06em;
+  }
+
+  /* `\text{…}`: words, in the font of the page. */
+  .math-words {
+    font-family: var(--font-sans);
+    font-size: 0.88em;
+    white-space: pre;
+  }
+
+  /* One script on a letter: raised or lowered without making the line
+     taller. */
+  .math sup,
+  .math sub {
+    position: relative;
+    font-size: 0.7em;
+    line-height: 0;
+    vertical-align: baseline;
+  }
+
+  .math sup {
+    top: -0.52em;
+  }
+
+  .math sub {
+    bottom: -0.28em;
+  }
+
+  /* A script of a script shrinks less. */
+  .math
+    :is(sup, sub, .math-scripts, .math-limit)
+    :is(sup, sub, .math-scripts, .math-limit) {
+    font-size: 0.82em;
+  }
+
+  /* A fraction is a grid of three rows. The numerator and the denominator
+     take the same height, so that the middle of the grid is the bar, which
+     `vertical-align: middle` puts at mid-height of the letters. */
+  .math-frac,
+  .math-limits {
+    display: inline-grid;
+    grid-template-rows: 1fr auto 1fr;
+    justify-items: center;
+    vertical-align: middle;
+  }
+
+  .math-frac {
+    margin-inline: 0.12em;
+    font-size: 0.82em;
+  }
+
+  .math-frac[data-display] {
+    font-size: 1em;
+  }
+
+  /* In a sentence a fraction must not push the lines apart: it is set
+     smaller and tighter, and gives back the room it takes above and below. */
+  .math-frac:not([data-display]) {
+    margin-block: -0.3em;
+    font-size: 0.76em;
+    line-height: 1;
+  }
+
+  .math-frac > :first-child {
+    align-self: end;
+    padding: 0 0.22em 0.14em;
+  }
+
+  .math-frac > :last-child {
+    align-self: start;
+    padding: 0.14em 0.22em 0;
+  }
+
+  .math-bar {
+    justify-self: stretch;
+    border-top: max(1px, 0.055em) solid currentColor;
+  }
+
+  /* A sum of a displayed formula, between its two limits. */
+  .math-limits {
+    margin-inline: 0.08em;
+  }
+
+  .math-limits > :first-child {
+    align-self: end;
+  }
+
+  .math-limits > :last-child {
+    align-self: start;
+  }
+
+  .math-limit {
+    font-size: 0.7em;
+    line-height: 1.25;
+  }
+
+  .math-big {
+    display: inline-block;
+    font-size: 1.55em;
+    line-height: 1.1;
+  }
+
+  /* An integral sign. In the font it is no taller than a letter with its
+     tail. Enlarged as it is, it would be as wide and as heavy as it is tall:
+     it is stretched in height instead, which keeps it slender and its stem
+     close to the weight of the letters. A stretch does not move what is
+     around it, so the margin below gives the sign the room it now takes,
+     and it is lowered until the line of text crosses its middle. */
+  .math-integral {
+    display: inline-block;
+    font-size: 1.15em;
+    line-height: 1;
+    vertical-align: -0.1em;
+    transform: scaleY(1.2);
+  }
+
+  /* In a displayed formula, about twice the height of the text. */
+  .math-integral[data-display] {
+    margin-bottom: 0.5em;
+    font-size: 1.6em;
+    vertical-align: 0.1em;
+    transform: scaleY(1.5);
+    transform-origin: 50% 0;
+  }
+
+  /* Its bounds follow its slant: the upper one at its head, the lower one
+     tucked under its foot. */
+  .math-scripted[data-integral='text'] > .math-scripts > :last-child {
+    margin-left: -0.12em;
+  }
+
+  .math-scripted[data-integral='display'] > .math-scripts > :last-child {
+    margin-left: -0.5em;
+  }
+
+  /* "lim" stays on the line of text; what it tends to hangs below. */
+  .math-under {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  /* Under a sign (`∼` as n grows), which floats above the line where a word
+     sits on it, the condition comes closer. */
+  .math-under[data-sign] > .math-limit {
+    margin-top: -0.45em;
+  }
+
+  /* Scripts next to a tall base, or two scripts at once: a column as tall
+     as the base, the exponent at its top and the index at its bottom. */
+  .math-scripted,
+  .math-fenced,
+  .math-root {
+    display: inline-flex;
+    align-items: baseline;
+  }
+
+  .math-scripts {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-self: stretch;
+    margin-inline: 0.06em 0.14em;
+    font-size: 0.7em;
+    line-height: 1;
+  }
+
+  /* Delimiters and radicals: an SVG path as tall as what it encloses,
+     whose stroke keeps the thickness of a letter's. */
+  .math-stretchy {
+    flex: none;
+    align-self: stretch;
+    width: 0.42em;
+    height: auto;
+    overflow: visible;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: max(1px, 0.06em);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .math-stretchy path {
+    vector-effect: non-scaling-stroke;
+  }
+
+  .math-fenced {
+    margin-inline: 0.06em;
+  }
+
+  .math-fenced > span {
+    padding-inline: 0.06em;
+  }
+
+  .math-root > .math-stretchy {
+    width: 0.62em;
+  }
+
+  .math-radicand {
+    padding: 0.14em 0.12em 0 0.06em;
+    border-top: max(1px, 0.06em) solid currentColor;
+  }
+
+  .math-over {
+    display: inline-block;
+    padding-top: 0.06em;
+    border-top: max(1px, 0.055em) solid currentColor;
+    line-height: 1;
+  }
+
+  /* `cases` and `aligned`: rows of cells on a grid. */
+  .math-table {
+    display: inline-grid;
+    grid-template-columns: repeat(var(--math-columns), auto);
+    gap: 0.5em 1em;
+    align-items: baseline;
+    justify-items: start;
+    vertical-align: middle;
+  }
+
+  /* Aligned equations meet on their sign: the left-hand sides end there,
+     the right-hand sides start there. */
+  .math-table[data-kind='aligned'] {
+    column-gap: 0;
+  }
+
+  .math-table[data-kind='aligned'] > [data-side='end'] {
+    justify-self: end;
+  }
+
+  .math-table[data-kind='aligned'] > [data-side='start'] {
+    padding-left: 0.3em;
+  }
+
+  /* What the reader of formulas did not understand. A test keeps it out of
+     the articles. */
+  .math-error {
+    padding-inline: 0.2em;
+    border: 1px dashed currentColor;
+    font-family: var(--font-mono);
+    font-size: 0.8em;
+  }
+
+  /* PLOTS (articles): curves on a pair of axes, see src/plot.ts and
+     `plotView`. Monochrome: a second curve is dashed, and each one is named
+     next to it. */
+
+  .prose .plot {
+    margin-block: 1.8em;
+    border: 1px solid var(--line);
+  }
+
+  /* Room around the plot for the numbers and the names of the axes. In a
+     wide column the plot keeps a size where its curves stay readable. */
+  .plot-frame {
+    max-width: 46rem;
+    margin-inline: auto;
+    padding: 2.25rem 1.25rem 2.75rem 2.75rem;
+  }
+
+  .plot-area {
+    position: relative;
+  }
+
+  .plot-svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+
+  /* Strokes keep their thickness when the plot shrinks on a phone. */
+  .plot-svg path {
+    fill: none;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .plot-band {
+    fill: var(--ink);
+    fill-opacity: 0.14;
+  }
+
+  .plot-grid {
+    stroke: var(--line);
+    stroke-width: 1px;
+  }
+
+  .plot-axis {
+    stroke: var(--muted);
+    stroke-width: 1px;
+  }
+
+  .plot-rule {
+    stroke: var(--ink);
+    stroke-width: 1px;
+  }
+
+  .plot-rule[data-stroke='dashed'] {
+    stroke-dasharray: 5 4;
+  }
+
+  .plot-rule[data-stroke='dotted'] {
+    stroke-dasharray: 1 4;
+    stroke-linecap: round;
+  }
+
+  .plot-curve {
+    stroke: var(--ink);
+    stroke-width: 2px;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .plot-curve[data-stroke='dashed'] {
+    stroke-dasharray: 8 5;
+    stroke-linecap: butt;
+  }
+
+  .plot-curve[data-stroke='dotted'] {
+    stroke-dasharray: 0.1 5;
+  }
+
+  .plot-tick,
+  .plot-name,
+  .plot-label,
+  .plot-dot {
+    position: absolute;
+  }
+
+  .plot-tick,
+  .plot-name,
+  .plot-label {
+    font-size: 0.6875rem;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  /* A wider plot has room for larger words. */
+  @media (min-width: 640px) {
+    .plot-tick,
+    .plot-label {
+      font-size: 0.75rem;
+    }
+  }
+
+  .plot-tick {
+    font-family: var(--font-mono);
+    font-weight: 500;
+    color: var(--muted);
+  }
+
+  .plot-tick-x {
+    top: 100%;
+    padding-top: 0.5rem;
+    transform: translateX(-50%);
+  }
+
+  .plot-tick-y {
+    right: 100%;
+    padding-right: 0.5rem;
+    transform: translateY(-50%);
+  }
+
+  /* The names of the axes: x under its right end, y above its top. */
+  .plot-name {
+    font-family: var(--font-math);
+    font-size: 0.875rem;
+    font-style: italic;
+  }
+
+  .plot-name-x {
+    top: 100%;
+    right: 0;
+    padding-top: 1.6rem;
+  }
+
+  .plot-name-y {
+    bottom: 100%;
+    left: 0;
+    padding-bottom: 0.6rem;
+    transform: translateX(-50%);
+  }
+
+  /* A dot keeps its size, with a ring of the page's colour around it so
+     that it stands out from the curve it sits on. */
+  .plot-dot {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: var(--ink);
+    box-shadow: 0 0 0 2px var(--canvas);
+    transform: translate(-50%, -50%);
+  }
+
+  .plot-dot[data-open] {
+    border: 1.5px solid var(--ink);
+    background: var(--canvas);
+  }
+
+  /* On a phone two close dots must stay two dots. */
+  @media (max-width: 639px) {
+    .plot-dot {
+      width: 0.375rem;
+      height: 0.375rem;
+      box-shadow: 0 0 0 1px var(--canvas);
+    }
+  }
+
+  /* In forced colours a background is dropped: the dot keeps its own. */
+  @media (forced-colors: active) {
+    .plot-dot {
+      forced-color-adjust: none;
+      background: CanvasText;
+      box-shadow: 0 0 0 2px Canvas;
+    }
+
+    .plot-dot[data-open] {
+      border-color: CanvasText;
+      background: Canvas;
+    }
+  }
+
+  /* Words next to a curve or a dot, on a patch of the page's colour so
+     that the grid does not run through them. */
+  .plot-label {
+    padding: 0.2em 0.35em;
+    background: color-mix(in srgb, var(--canvas) 82%, transparent);
+    font-weight: 500;
+    transform: translateY(-50%);
+  }
+
+  .plot-label[data-anchor='middle'] {
+    transform: translate(-50%, -50%);
+  }
+
+  .plot-label[data-anchor='end'] {
+    transform: translate(-100%, -50%);
   }
 
   /* CAROUSEL */

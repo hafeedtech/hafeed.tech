@@ -49,6 +49,7 @@ import {
 } from './grid'
 import { type Logo, type LogoKind, type SelectedLogo } from './logos'
 import { type CopyFeedback, type Model } from './main'
+import { type Delimiter, type MathNode, type MathNodes, mathText } from './math'
 import { Message } from './message'
 import { ListenForPageInput } from './pageInput'
 import { ALL_PHOTOS, type Photo, photoFor } from './photos'
@@ -721,12 +722,199 @@ const publicationsPanel = (language: Language, h: H): Content =>
     ),
   )
 
+// FORMULAS
+//
+// A formula is drawn with HTML elements laid out by CSS (`.math*`): a
+// fraction is a small grid, scripts are a column next to their base, and
+// what must stretch (the delimiters of `\left … \right`, the radical) is an
+// SVG path as tall as what it encloses. Read by a screen reader it is one
+// image, named by its LaTeX source.
+
+// One path per delimiter, in a 10 × 24 box stretched to the height of what
+// it encloses. The stroke keeps its thickness (`non-scaling-stroke`).
+const DELIMITER_PATHS: Readonly<Record<Delimiter, string>> = {
+  'paren-open': 'M8 0.5Q0.5 12 8 23.5',
+  'paren-close': 'M2 0.5Q9.5 12 2 23.5',
+  'bracket-open': 'M8 0.5H3V23.5H8',
+  'bracket-close': 'M2 0.5H7V23.5H2',
+  'brace-open': 'M8 0.5C3 0.5 7 11.5 2 12C7 12.5 3 23.5 8 23.5',
+  'brace-close': 'M2 0.5C7 0.5 3 11.5 8 12C3 12.5 7 23.5 2 23.5',
+  bar: 'M5 0V24',
+  'floor-open': 'M3 0V23.5H8',
+  'floor-close': 'M7 0V23.5H2',
+  'ceil-open': 'M8 0.5H3V24',
+  'ceil-close': 'M2 0.5H7V24',
+  'angle-open': 'M8 0.5L2 12L8 23.5',
+  'angle-close': 'M2 0.5L8 12L2 23.5',
+}
+
+const RADICAL_PATH = 'M0.5 15L2.5 14L5.5 23L10 0.5'
+
+const stretchyView = (path: string, h: H): Content =>
+  h.svg
+    .attr('viewBox', '0 0 10 24')
+    .attr('preserveAspectRatio', 'none')
+    // A drawing inside a formula, which is one image and has its name.
+    .attr('aria-hidden', 'true')
+    .class('math-stretchy')
+    .children(h.path.attr('d', path))
+
+// `∼` or `=`, as opposed to a word such as `lim`.
+const isSign = (operator: MathNodes): boolean =>
+  Array.every(
+    operator,
+    node => node._tag === 'Text' && !/\p{L}/u.test(node.text),
+  )
+
+// The size of the integral sign that scripts are set against, if it is one.
+const integralSize = (base: MathNodes): string | undefined => {
+  const [sign, ...others] = base
+  return sign?._tag === 'Integral' && others.length === 0
+    ? sign.isDisplay
+      ? 'display'
+      : 'text'
+    : undefined
+}
+
+const maybeDelimiterView = (
+  maybeDelimiter: Option.Option<Delimiter>,
+  h: H,
+): ReadonlyArray<Content> =>
+  Option.match(maybeDelimiter, {
+    onNone: () => [],
+    onSome: delimiter => [stretchyView(DELIMITER_PATHS[delimiter], h)],
+  })
+
+const maybeMathNodesView = (
+  maybeNodes: Option.Option<MathNodes>,
+  h: H,
+): ReadonlyArray<Input> =>
+  Option.match(maybeNodes, {
+    onNone: () => [],
+    onSome: nodes => mathNodesView(nodes, h),
+  })
+
+const mathNodeView = (node: MathNode, h: H): Input =>
+  Match.value(node).pipe(
+    Match.tag('Text', ({ text }) => text),
+    Match.tag('Italic', ({ text }) => h.i(text)),
+    Match.tag('Words', ({ text }) => h.span.class('math-words').children(text)),
+    Match.tag('Big', ({ text }) => h.span.class('math-big').children(text)),
+    Match.tag('Integral', ({ text, isDisplay }) =>
+      h.span
+        .class('math-integral')
+        .attr('data-display', isDisplay ? '' : undefined)
+        .children(text),
+    ),
+    Match.tag('Sup', ({ nodes }) => h.sup(mathNodesView(nodes, h))),
+    Match.tag('Sub', ({ nodes }) => h.sub(mathNodesView(nodes, h))),
+    // The column of scripts is as tall as the base: the exponent is at its
+    // top, the index at its bottom.
+    Match.tag('Scripts', ({ base, sub, sup }) =>
+      h.span
+        .class('math-scripted')
+        // The bounds of an integral follow its slant: the lower one goes
+        // under its foot.
+        .attr('data-integral', integralSize(base))
+        .children(
+          h.span.children(mathNodesView(base, h)),
+          h.span
+            .class('math-scripts')
+            .children(
+              h.span.children(maybeMathNodesView(sup, h)),
+              h.span.children(maybeMathNodesView(sub, h)),
+            ),
+        ),
+    ),
+    Match.tag('Limits', ({ operator, isWord, lower, upper }) =>
+      // "lim" stays on the line, its limit below it. A symbol is centred on
+      // the line, between its two limits.
+      isWord && Option.isNone(upper)
+        ? h.span
+            .class('math-under')
+            .attr('data-sign', isSign(operator) ? '' : undefined)
+            .children(
+              h.span.children(mathNodesView(operator, h)),
+              h.span.class('math-limit').children(maybeMathNodesView(lower, h)),
+            )
+        : h.span
+            .class('math-limits')
+            .children(
+              h.span.class('math-limit').children(maybeMathNodesView(upper, h)),
+              h.span.children(mathNodesView(operator, h)),
+              h.span.class('math-limit').children(maybeMathNodesView(lower, h)),
+            ),
+    ),
+    Match.tag('Fraction', ({ numerator, denominator, isDisplay, hasBar }) =>
+      h.span
+        .class('math-frac')
+        .attr('data-display', isDisplay ? '' : undefined)
+        .children(
+          h.span.children(mathNodesView(numerator, h)),
+          h.span.class(hasBar ? 'math-bar' : 'math-gap'),
+          h.span.children(mathNodesView(denominator, h)),
+        ),
+    ),
+    Match.tag('Root', ({ radicand }) =>
+      h.span
+        .class('math-root')
+        .children(
+          stretchyView(RADICAL_PATH, h),
+          h.span.class('math-radicand').children(mathNodesView(radicand, h)),
+        ),
+    ),
+    Match.tag('Overline', ({ nodes }) =>
+      h.span.class('math-over').children(mathNodesView(nodes, h)),
+    ),
+    Match.tag('Fenced', ({ open, close, nodes }) =>
+      h.span
+        .class('math-fenced')
+        .children(
+          maybeDelimiterView(open, h),
+          h.span.children(mathNodesView(nodes, h)),
+          maybeDelimiterView(close, h),
+        ),
+    ),
+    Match.tag('Table', ({ kind, columns, rows }) =>
+      h.span
+        .class('math-table')
+        .attr('data-kind', kind)
+        .style({ '--math-columns': `${columns}` })
+        .children(
+          Array.flatMap(rows, row =>
+            Array.map(row, (cell, column) =>
+              h.span
+                .attr('data-side', column % 2 === 0 ? 'end' : 'start')
+                .children(mathNodesView(cell, h)),
+            ),
+          ),
+        ),
+    ),
+    // What the reader of formulas did not understand, as it was written.
+    Match.tag('Error', ({ text }) => h.span.class('math-error').children(text)),
+    Match.exhaustive,
+  )
+
+const mathNodesView = (nodes: MathNodes, h: H): ReadonlyArray<Input> =>
+  Array.map(nodes, node => mathNodeView(node, h))
+
+// A formula is one image. Its name is the formula in plain characters
+// (`x^2`, `1/2`, `√π`), which a screen reader says in the language of its
+// listener; the LaTeX source would be spelled out, backslashes included.
+const mathView = (source: string, nodes: MathNodes, h: H): Content =>
+  h.span
+    .class('math')
+    .attr('role', 'img')
+    .attr('aria-label', mathText(nodes) || source)
+    .children(mathNodesView(nodes, h))
+
 const inlineView = (language: Language, inline: Inline, h: H): Input =>
   Match.value(inline).pipe(
     Match.tag('Text', ({ text }) => text),
     Match.tag('Strong', ({ text }) => h.strong(text)),
     Match.tag('Emphasis', ({ text }) => h.em(text)),
     Match.tag('Code', ({ text }) => h.code(text)),
+    Match.tag('Math', ({ text, nodes }) => mathView(text, nodes, h)),
     // The dot of colour next to the words is drawn by CSS.
     Match.tag('Swatch', ({ kind, text }) =>
       h.strong.class('swatch').attr('data-kind', kind).children(text),
@@ -927,6 +1115,91 @@ const diagramView = (
   )
 }
 
+type PlotBlock = Extract<Block, { _tag: 'Plot' }>
+
+const percent = (value: number): string => `${value}%`
+
+// A plot: curves on a pair of axes, read as one image (its description is
+// the `alt` of the fence), with its caption below. The SVG holds what
+// scales with the plot: the grid, the axes, the curves. What must keep its
+// size on a phone is HTML placed over it: the numbers on the axes, the
+// names of the curves and the dots.
+const plotView = (
+  language: Language,
+  { title, alt, plot }: PlotBlock,
+  h: H,
+): Content => {
+  const caption = Option.getOrElse(title, () => localize(language, UI.plot))
+  return h.figure.class('plot').children(
+    h.div
+      .class('plot-frame')
+      .attr('role', 'img')
+      .attr(
+        'aria-label',
+        Option.getOrElse(alt, () => caption),
+      )
+      .children(
+        h.div.class('plot-area').children(
+          h.svg
+            .attr('viewBox', `0 0 ${plot.width} ${plot.height}`)
+            .class('plot-svg')
+            .children(
+              Array.map(plot.bands, band =>
+                h.rect
+                  .class('plot-band')
+                  .attr('x', `${band.x}`)
+                  .attr('y', '0')
+                  .attr('width', `${band.width}`)
+                  .attr('height', `${plot.height}`),
+              ),
+              h.path.class('plot-grid').attr('d', plot.grid),
+              h.path.class('plot-axis').attr('d', plot.axes),
+              Array.map(plot.rules, rule =>
+                h.path
+                  .class('plot-rule')
+                  .attr('data-stroke', rule.stroke)
+                  .attr('d', rule.path),
+              ),
+              Array.map(plot.curves, curve =>
+                h.path
+                  .class('plot-curve')
+                  .attr('data-stroke', curve.stroke)
+                  .attr('d', curve.path),
+              ),
+            ),
+          Array.map(plot.xTicks, tick =>
+            h.span
+              .class('plot-tick plot-tick-x')
+              .style({ left: percent(tick.position) })
+              .children(tick.text),
+          ),
+          Array.map(plot.yTicks, tick =>
+            h.span
+              .class('plot-tick plot-tick-y')
+              .style({ top: percent(tick.position) })
+              .children(tick.text),
+          ),
+          h.span.class('plot-name plot-name-x').children(plot.xName),
+          h.span.class('plot-name plot-name-y').children(plot.yName),
+          Array.map(plot.dots, dot =>
+            h.span
+              .class('plot-dot')
+              .attr('data-open', dot.isOpen ? '' : undefined)
+              .style({ left: percent(dot.left), top: percent(dot.top) }),
+          ),
+          Array.map(plot.labels, label =>
+            h.span
+              .class('plot-label')
+              .attr('data-anchor', label.anchor)
+              .style({ left: percent(label.left), top: percent(label.top) })
+              .children(label.text),
+          ),
+        ),
+      ),
+    h.figcaption.class('diagram-caption').children(caption),
+  )
+}
+
 // Article headings sit under the panel's h1: `##` is h2, `###` is h3.
 const blockView = (
   language: Language,
@@ -957,6 +1230,14 @@ const blockView = (
       codeBlockView(language, id, codeBlock, maybeCopyFeedback, h),
     ),
     Match.tag('Diagram', diagram => diagramView(language, diagram, h)),
+    // A formula wider than the column scrolls sideways, like code.
+    Match.tag('Math', ({ source, nodes }) =>
+      h.div
+        .class('math-display')
+        .attr('data-code-scroll', '')
+        .children(mathView(source, nodes, h)),
+    ),
+    Match.tag('Plot', plot => plotView(language, plot, h)),
     Match.exhaustive,
   )
 

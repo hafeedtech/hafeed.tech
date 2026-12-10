@@ -126,6 +126,17 @@ const PUBLICATIONS_PHOTO = fromCommons({
 // One per article, in the order of ARTICLES (src/content.ts).
 const ARTICLE_PHOTOS: ReadonlyArray<Photo> = [
   fromCommons({
+    hashPath: 'e/e5',
+    fileName: 'PA_Biblioth%C3%A8que_Institut_de_France_2.jpg',
+    width: 1920,
+    place: {
+      fr: 'Bibliothèque de l’Institut de France',
+      en: 'Library of the Institut de France',
+    },
+    author: 'Piero d’Houin',
+    license: 'CC BY-SA 3.0',
+  }),
+  fromCommons({
     hashPath: 'c/c3',
     fileName: 'Biblioth%C3%A8que_nationale_de_France_Salle_Labrouste.jpg',
     width: 1920,

@@ -103,6 +103,8 @@ export const UI = {
   // Code blocks in articles.
   diagram: { fr: 'Schéma', en: 'Diagram' },
   diagramPrefix: { fr: 'Schéma : ', en: 'Diagram: ' },
+  plot: { fr: 'Figure', en: 'Figure' },
+  plotPrefix: { fr: 'Figure : ', en: 'Figure: ' },
   codeFallbackTitle: { fr: 'Code', en: 'Code' },
   copyCode: { fr: 'Copier', en: 'Copy' },
   copyCodeLabel: { fr: 'Copier le code : ', en: 'Copy the code: ' },

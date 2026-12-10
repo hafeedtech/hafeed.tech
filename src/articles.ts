@@ -7,7 +7,7 @@ import {
   type Block,
   parseArticle,
   readingMinutes,
-  withoutDiagrams,
+  withoutFigures,
   wordCount,
 } from './articleMarkdown'
 import { ARTICLES, type Article, type Language, localize } from './content'
@@ -47,12 +47,12 @@ export const articleBlocks = (
 export const codeBlockId = (article: Article, blockIndex: number): string =>
   `${article.slug}:${blockIndex}`
 
-// The body as plain Markdown: a diagram is replaced by its caption and its
-// description. It is what the Markdown version of the page serves, and what
-// the word count and the reading time are measured on.
+// The body as plain Markdown: a diagram or a plot is replaced by its caption
+// and its description. It is what the Markdown version of the page serves,
+// and what the word count and the reading time are measured on.
 export const articleMarkdown = (article: Article, language: Language): string =>
-  withoutDiagrams(localize(language, article.body), (title, alt) =>
-    `*${localize(language, UI.diagramPrefix)}${title}.* ${alt}`.trim(),
+  withoutFigures(localize(language, article.body), (kind, title, alt) =>
+    `*${localize(language, kind === 'plot' ? UI.plotPrefix : UI.diagramPrefix)}${title}.* ${alt}`.trim(),
   )
 
 export const articleWordCount = (
