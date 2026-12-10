@@ -44,6 +44,7 @@ import {
   type Model,
   RemoveUrlHash,
   RestoreLogoFocus,
+  SaveAudienceMeasurement,
   SaveLanguage,
   SaveThemePreference,
   ScrollActivePanel,
@@ -396,6 +397,7 @@ describe('update', () => {
           hash: '#/4/0',
           language: 'en',
           themePreference: 'Dark',
+          isAudienceMeasurementRefused: false,
         }),
       )
         .expectExact(replaceUrl('/clients'))
@@ -419,6 +421,74 @@ describe('update', () => {
         .resolve(SaveThemePreference, Component.noop)
       expect(s.model.themePreference).toBe('Dark')
     }),
+  )
+
+  it.effect('refusing the audience measurement shows once it is saved', () =>
+    Effect.gen(function* () {
+      const s = yield* storyOf(initialModel)
+      s.send(Message.ClickedAudienceMeasurementToggle()).expectExact(
+        SaveAudienceMeasurement.make({ isRefused: true }),
+      )
+      // Nothing is claimed before the browser has kept the choice.
+      expect(s.model.audienceMeasurement).toBe('Measured')
+      s.resolve(
+        SaveAudienceMeasurement,
+        Message.SucceededSaveAudienceMeasurement({ isRefused: true }),
+      )
+      expect(s.model.audienceMeasurement).toBe('Refused')
+    }),
+  )
+
+  it.effect('a refused audience measurement can be accepted again', () =>
+    Effect.gen(function* () {
+      const s = yield* storyOf({
+        ...initialModel,
+        audienceMeasurement: 'Refused',
+      })
+      s.send(Message.ClickedAudienceMeasurementToggle())
+        .expectExact(SaveAudienceMeasurement.make({ isRefused: false }))
+        .resolve(
+          SaveAudienceMeasurement,
+          Message.SucceededSaveAudienceMeasurement({ isRefused: false }),
+        )
+      expect(s.model.audienceMeasurement).toBe('Measured')
+    }),
+  )
+
+  it.effect('a refusal the browser cannot keep is reported as not saved', () =>
+    Effect.gen(function* () {
+      const s = yield* storyOf(initialModel)
+      s.send(Message.ClickedAudienceMeasurementToggle()).resolve(
+        SaveAudienceMeasurement,
+        Message.FailedSaveAudienceMeasurement({ isRefused: true }),
+      )
+      expect(s.model.audienceMeasurement).toBe('Unsaved')
+      // Asking again tries again.
+      s.send(Message.ClickedAudienceMeasurementToggle())
+        .expectExact(SaveAudienceMeasurement.make({ isRefused: true }))
+        .resolve(
+          SaveAudienceMeasurement,
+          Message.SucceededSaveAudienceMeasurement({ isRefused: true }),
+        )
+      expect(s.model.audienceMeasurement).toBe('Refused')
+    }),
+  )
+
+  it.effect(
+    'a refusal kept by the browser is found again on the next visit',
+    () =>
+      Effect.gen(function* () {
+        const s = yield* storyOf(initialModel)
+        s.send(
+          Message.LoadedBrowserState({
+            hash: '',
+            language: 'fr',
+            themePreference: 'System',
+            isAudienceMeasurementRefused: true,
+          }),
+        )
+        expect(s.model.audienceMeasurement).toBe('Refused')
+      }),
   )
 
   it.effect('toggling back to the system theme follows the system again', () =>
@@ -1664,6 +1734,7 @@ describe('terminal easter egg', () => {
             hash: '#terminal',
             language: 'fr',
             themePreference: 'System',
+            isAudienceMeasurementRefused: false,
           }),
         )
           // The hash goes from the address bar, the path stays.

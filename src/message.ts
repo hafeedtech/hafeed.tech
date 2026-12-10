@@ -49,6 +49,11 @@ export const Message = UiSchema.TaggedEnum({
   FailedCopyCode: { id: Schema.String },
   CompletedWaitForCopyFeedback: { id: Schema.String },
   ClickedThemeToggle: {},
+  // The button of the privacy notice that refuses the audience measurement,
+  // or accepts it again.
+  ClickedAudienceMeasurementToggle: {},
+  SucceededSaveAudienceMeasurement: { isRefused: Schema.Boolean },
+  FailedSaveAudienceMeasurement: { isRefused: Schema.Boolean },
   ChangedSystemTheme: { theme: Theme },
   // A plain click on a link to a page of the site.
   ClickedLink: { route: AppRoute },
@@ -60,6 +65,7 @@ export const Message = UiSchema.TaggedEnum({
     hash: Schema.String,
     language: Language,
     themePreference: ThemePreference,
+    isAudienceMeasurementRefused: Schema.Boolean,
   },
   CompletedWaitForWheelCooldown: {},
   CompletedMeasureReadingProgress: { progress: Schema.Number },

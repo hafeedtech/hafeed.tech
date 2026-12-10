@@ -18,6 +18,7 @@ import {
 } from 'effect'
 import { Mount } from 'effect/ui'
 
+import { ANALYTICS_OPT_OUT_KEY } from './analytics'
 import { Language } from './content'
 import { isNavigationKey } from './grid'
 import { Message } from './message'
@@ -224,6 +225,13 @@ const storedThemePreference = (view: Window): ThemePreference =>
     Option.getOrElse((): ThemePreference => 'System'),
   )
 
+// As the tracker reads it: any value but an empty one refuses the measurement.
+const isAudienceMeasurementRefused = (view: Window): boolean =>
+  pipe(
+    readStorage(view, ANALYTICS_OPT_OUT_KEY),
+    Option.exists(value => value !== ''),
+  )
+
 // MOUNT
 
 type Listener<E extends Event> = (event: E) => void
@@ -287,6 +295,7 @@ export const ListenForPageInput = Mount.makeStream(
               hash: view.location.hash,
               language: preferredLanguage(view),
               themePreference: storedThemePreference(view),
+              isAudienceMeasurementRefused: isAudienceMeasurementRefused(view),
             }),
           )
           yield* listenOnWindow(view, 'hashchange', () =>

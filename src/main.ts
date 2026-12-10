@@ -2,6 +2,7 @@ import { Duration, Effect, Match, Option, Schema, Stream } from 'effect'
 import { Command, Component, Head, Router, Subscription } from 'effect/ui'
 import { Html, HtmlCommand, HtmlHead, HtmlSubscription } from 'effect/ui/html'
 
+import { ANALYTICS_OPT_OUT_KEY } from './analytics'
 import { articleAt } from './articles'
 import { CAROUSEL_MANUAL_EVENT } from './carousel'
 import { IDENTITY, Language } from './content'
@@ -72,6 +73,15 @@ export const CopyFeedback = Schema.Struct({
 })
 export type CopyFeedback = typeof CopyFeedback.Type
 
+// What the privacy notice shows. 'Unsaved': the visitor refused the
+// measurement but the browser could not keep the choice, so it goes on.
+export const AudienceMeasurement = Schema.Literals([
+  'Measured',
+  'Refused',
+  'Unsaved',
+])
+export type AudienceMeasurement = typeof AudienceMeasurement.Type
+
 // 'NotFound' shows the 404 page for a URL that maps to no panel.
 export const Page = Schema.Literals(['Grid', 'NotFound'])
 export type Page = typeof Page.Type
@@ -96,6 +106,7 @@ export const Model = Schema.Struct({
   isNameCardOpen: Schema.Boolean,
   // The code block just copied, or that could not be, for a short while.
   maybeCopyFeedback: Schema.Option(CopyFeedback),
+  audienceMeasurement: AudienceMeasurement,
 })
 export type Model = typeof Model.Type
 
@@ -114,6 +125,7 @@ export const initialModel: Model = {
   isCarouselPaused: false,
   isNameCardOpen: false,
   maybeCopyFeedback: Option.none(),
+  audienceMeasurement: 'Measured',
 }
 
 // The root holds no route of its own: the grid position is the route, and
@@ -284,6 +296,25 @@ export const ApplyTheme = Command.make(
         document.documentElement.setAttribute('data-theme', attribute)
       }
     }).pipe(Effect.as(Component.noop)),
+)
+
+// Unlike a preference, a refusal must not be shown unless it is kept: the
+// tracker reads it from the storage, so the result comes back as a message.
+export const SaveAudienceMeasurement = Command.make(
+  'SaveAudienceMeasurement',
+  { args: { isRefused: Schema.Boolean } },
+  ({ isRefused }) =>
+    Effect.try(() =>
+      isRefused
+        ? window.localStorage.setItem(ANALYTICS_OPT_OUT_KEY, '1')
+        : window.localStorage.removeItem(ANALYTICS_OPT_OUT_KEY),
+    ).pipe(
+      Effect.match({
+        onSuccess: () =>
+          Message.SucceededSaveAudienceMeasurement({ isRefused }),
+        onFailure: () => Message.FailedSaveAudienceMeasurement({ isRefused }),
+      }),
+    ),
 )
 
 export const SaveThemePreference = Command.make(
@@ -832,9 +863,33 @@ export const AppNoDeps = AppDef.make({
     ChangedHash: ($, { hash }) =>
       hash === '#terminal' ? $.combine(openTerminalFromHash) : $.model,
 
-    LoadedBrowserState: ($, { hash, language, themePreference }) => {
+    ClickedAudienceMeasurementToggle: $ =>
+      $.run(
+        SaveAudienceMeasurement.make({
+          isRefused: $.model.audienceMeasurement !== 'Refused',
+        }),
+      ),
+
+    SucceededSaveAudienceMeasurement: ($, { isRefused }) =>
+      $.evolve({ audienceMeasurement: isRefused ? 'Refused' : 'Measured' }),
+
+    // A refusal that could not be kept is said so; an acceptance that could
+    // not be written leaves the refusal where it is.
+    FailedSaveAudienceMeasurement: ($, { isRefused }) =>
+      isRefused ? $.evolve({ audienceMeasurement: 'Unsaved' }) : $.model,
+
+    LoadedBrowserState: (
+      $,
+      { hash, language, themePreference, isAudienceMeasurementRefused },
+    ) => {
       const withPreferences = AppDef.update($ =>
-        $.evolve({ language, themePreference }),
+        $.evolve({
+          language,
+          themePreference,
+          audienceMeasurement: isAudienceMeasurementRefused
+            ? 'Refused'
+            : 'Measured',
+        }),
       )
       if (hash === '#terminal') {
         // On the 404 page the position is only a background: keep the URL.

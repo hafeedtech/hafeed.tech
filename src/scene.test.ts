@@ -17,6 +17,7 @@ import {
   Message,
   type Model,
   RestoreLogoFocus,
+  SaveAudienceMeasurement,
   SaveLanguage,
   ScrollTerminalToEnd,
   WaitForCopyFeedback,
@@ -467,6 +468,83 @@ describe('view', () => {
         .expect(text('« Qui regarde au fond de Paris a le vertige. »'))
         .toExist()
         .expect(text('Victor Hugo'))
+        .toExist()
+    }),
+  )
+
+  it.effect('the contact panel holds the privacy notice', () =>
+    Effect.gen(function* () {
+      const s = yield* sceneOf({
+        ...initialModel,
+        position: { column: 5, row: 0 },
+      })
+      carouselsMounted(s)
+        .expect(text('Confidentialité'))
+        .toExist()
+        .expect(text('Umami Software, Inc.'))
+        .toExist()
+        .expect(text('aucun cookie'))
+        .toExist()
+        .expect(role('link', { name: /cnil\.fr/ }))
+        .toHaveAttribute('href', 'https://www.cnil.fr/fr/plaintes')
+    }),
+  )
+
+  it.effect('the privacy notice lets the visitor refuse the measurement', () =>
+    Effect.gen(function* () {
+      const s = yield* sceneOf({
+        ...initialModel,
+        position: { column: 5, row: 0 },
+      })
+      carouselsMounted(s)
+        .click(
+          role('button', { name: 'Désactiver la mesure sur cet appareil' }),
+        )
+        .resolve(
+          SaveAudienceMeasurement,
+          Message.SucceededSaveAudienceMeasurement({ isRefused: true }),
+        )
+        .expect(text('La mesure est désactivée sur cet appareil.'))
+        .toExist()
+        .expect(role('button', { name: 'Réactiver la mesure' }))
+        .toExist()
+    }),
+  )
+
+  it.effect('the privacy notice says when the refusal could not be kept', () =>
+    Effect.gen(function* () {
+      const s = yield* sceneOf({
+        ...initialModel,
+        position: { column: 5, row: 0 },
+        audienceMeasurement: 'Unsaved',
+      })
+      carouselsMounted(s)
+        .expect(
+          text(
+            'Ce navigateur n’a pas pu enregistrer votre choix : la mesure reste active.',
+          ),
+        )
+        .toExist()
+        .expect(
+          role('button', { name: 'Désactiver la mesure sur cet appareil' }),
+        )
+        .toExist()
+    }),
+  )
+
+  it.effect('the privacy notice follows the language', () =>
+    Effect.gen(function* () {
+      const s = yield* sceneOf({
+        ...initialModel,
+        language: 'en',
+        position: { column: 5, row: 0 },
+      })
+      carouselsMounted(s)
+        .expect(text('Privacy'))
+        .toExist()
+        .expect(
+          role('button', { name: 'Turn the measurement off on this device' }),
+        )
         .toExist()
     }),
   )

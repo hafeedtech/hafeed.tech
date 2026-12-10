@@ -37,7 +37,7 @@ import {
   isPlaceholderLink,
   localize,
 } from './content'
-import { NOTE_KIND_NAMES, UI } from './copy'
+import { CNIL_COMPLAINT, NOTE_KIND_NAMES, PRIVACY, UI } from './copy'
 import {
   type Direction,
   HOME,
@@ -48,7 +48,7 @@ import {
   linearIndex,
 } from './grid'
 import { type Logo, type LogoKind, type SelectedLogo } from './logos'
-import { type CopyFeedback, type Model } from './main'
+import { type AudienceMeasurement, type CopyFeedback, type Model } from './main'
 import { type Delimiter, type MathNode, type MathNodes, mathText } from './math'
 import { Message } from './message'
 import { ListenForPageInput } from './pageInput'
@@ -1352,7 +1352,88 @@ const photoCreditsView = (language: Language, h: H): Content =>
       ),
   )
 
-const contactPanel = (language: Language, h: H): Content =>
+const privacyItemView = (
+  title: string,
+  h: H,
+  ...children: ReadonlyArray<Input>
+): Content =>
+  h.div(h.dt.class('text-ink').children(title), h.dd.children(...children))
+
+// The notice names what src/analytics.ts measures. The button writes, or
+// removes, the mark that makes the tracker send nothing (`audienceMeasurement`
+// in the Model follows what the browser really kept).
+const privacyView = (
+  language: Language,
+  audienceMeasurement: AudienceMeasurement,
+  h: H,
+): Content => {
+  const say = (key: keyof typeof PRIVACY): string =>
+    localize(language, PRIVACY[key])
+  return h.details.class('privacy-notice').children(
+    h.summary.class('eyebrow w-fit').children(say('title')),
+    h.p
+      .class('mt-3 max-w-prose text-xs text-ink')
+      .children(
+        `${say('intro')} ${IDENTITY.name}, `,
+        h.a
+          .attr('href', `mailto:${IDENTITY.email}`)
+          .class('text-link')
+          .children(IDENTITY.email),
+        '.',
+      ),
+    h.dl.class('mt-3 grid max-w-prose gap-3 text-xs text-muted').children(
+      privacyItemView(say('audienceTitle'), h, say('audienceText')),
+      privacyItemView(say('addressTitle'), h, say('addressText')),
+      privacyItemView(say('storageTitle'), h, say('storageText')),
+      privacyItemView(say('basisTitle'), h, say('basisText')),
+      privacyItemView(
+        say('refusalTitle'),
+        h,
+        say('refusalText'),
+        h.p
+          .attr('role', 'status')
+          .class('mt-2 text-ink')
+          .children(
+            Match.value(audienceMeasurement).pipe(
+              Match.when('Measured', () => ''),
+              Match.when('Refused', () => say('refused')),
+              Match.when('Unsaved', () => say('unsaved')),
+              Match.exhaustive,
+            ),
+          ),
+        h.button
+          .attr('type', 'button')
+          .class('btn btn-ghost mt-2')
+          .on('click', Message.ClickedAudienceMeasurementToggle())
+          .children(
+            audienceMeasurement === 'Refused' ? say('accept') : say('refuse'),
+          ),
+      ),
+      privacyItemView(say('othersTitle'), h, say('othersText')),
+      privacyItemView(say('preferencesTitle'), h, say('preferencesText')),
+      privacyItemView(say('mailTitle'), h, say('mailText')),
+      privacyItemView(
+        say('rightsTitle'),
+        h,
+        `${say('rightsText')} `,
+        h.a
+          .attr('href', CNIL_COMPLAINT.url)
+          .attr('target', '_blank')
+          .attr('rel', 'noopener')
+          .class('text-link')
+          .children(CNIL_COMPLAINT.label, newTabHint(language, h)),
+        '.',
+      ),
+    ),
+    h.p.class('eyebrow mt-3').children(say('updated')),
+  )
+}
+
+const contactPanel = (
+  language: Language,
+  audienceMeasurement: AudienceMeasurement,
+  h: H,
+): Content =>
   h.div.class('flex w-full flex-col gap-14').children(
     h.div(
       eyebrow('06 / Contact', h),
@@ -1390,7 +1471,12 @@ const contactPanel = (language: Language, h: H): Content =>
           .class('text-link w-fit text-ink')
           .children(`${localize(language, UI.top)} ↑`),
       ),
-    photoCreditsView(language, h),
+    h.div
+      .class('flex flex-col gap-5')
+      .children(
+        privacyView(language, audienceMeasurement, h),
+        photoCreditsView(language, h),
+      ),
   )
 
 const panelContent = (
@@ -1400,6 +1486,7 @@ const panelContent = (
   brandTypingCount: number,
   isNameCardOpen: boolean,
   maybeCopyFeedback: Option.Option<CopyFeedback>,
+  audienceMeasurement: AudienceMeasurement,
   sectionId: SectionId,
   row: number,
   articleBanner: Input,
@@ -1441,7 +1528,7 @@ const panelContent = (
     Match.when('clients', () =>
       clientsPanel(language, maybeSelectedLogo, isCarouselPaused, h),
     ),
-    Match.when('contact', () => contactPanel(language, h)),
+    Match.when('contact', () => contactPanel(language, audienceMeasurement, h)),
     Match.exhaustive,
   )
 
@@ -1574,6 +1661,7 @@ const panelView = (
                 model.brandTypingCount,
                 model.isNameCardOpen,
                 model.maybeCopyFeedback,
+                model.audienceMeasurement,
                 sectionId,
                 row,
                 isReading ? maybeFigure('Banner') : null,

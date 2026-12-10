@@ -2366,22 +2366,22 @@ body {
     }
   }
 
-  /* PHOTO CREDITS */
+  /* PHOTO CREDITS, PRIVACY NOTICE */
 
-  .photo-credits summary {
+  :is(.photo-credits, .privacy-notice) summary {
     cursor: pointer;
     list-style: none;
   }
 
-  .photo-credits summary::-webkit-details-marker {
+  :is(.photo-credits, .privacy-notice) summary::-webkit-details-marker {
     display: none;
   }
 
-  .photo-credits summary::after {
+  :is(.photo-credits, .privacy-notice) summary::after {
     content: ' +';
   }
 
-  .photo-credits[open] summary::after {
+  :is(.photo-credits, .privacy-notice)[open] summary::after {
     content: ' −';
   }
 
@@ -2682,7 +2682,9 @@ body {
 
 [data-input='keyboard'] .text-link:focus-visible,
 [data-input='keyboard'] .panel-caption a:focus-visible,
-[data-input='keyboard'] .photo-credits summary:focus-visible {
+[data-input='keyboard']
+  :is(.photo-credits, .privacy-notice)
+  summary:focus-visible {
   outline: none;
   text-decoration: underline;
   text-decoration-color: currentColor;

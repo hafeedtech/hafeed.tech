@@ -1,6 +1,7 @@
 // Audience measurement with Umami, added to the head of every prerendered
 // page (src/entry.server.ts). The tracker sets no cookie and writes nothing in
-// the browser.
+// the browser. The privacy notice of the contact panel says what it collects
+// and lets the visitor refuse it.
 //
 // It sends a page view once the page has loaded, then one at each move in
 // the grid (a `history.replaceState`). The `utm_*` parameters of the address
@@ -18,6 +19,12 @@ const WEBSITE_ID = '451888bd-f3e7-4e73-ac59-59ac9ca51b9e'
 const PRODUCTION_HOST = 'hafeed.tech'
 
 export const ANALYTICS_BEFORE_SEND = 'hafeedBeforeSend'
+
+// The tracker sends nothing while the browser's storage holds a value under
+// this key: the way Umami documents to leave a browser out, which the privacy
+// notice offers to every visitor. It is the only thing the measurement ever
+// writes in the browser, and only for a visitor who refuses it.
+export const ANALYTICS_OPT_OUT_KEY = 'umami.disabled'
 
 // What the tracker is about to send: the fields `pinLanding` rewrites, among
 // others it passes on untouched.

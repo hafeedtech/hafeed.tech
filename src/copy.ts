@@ -157,6 +157,86 @@ export const UI = {
   top: { fr: 'Revenir à l’accueil', en: 'Back to home' },
 } satisfies Record<string, Localized>
 
+// The privacy notice of the contact panel (`privacyView`). What it says about
+// the audience measurement is what src/analytics.ts does and what Umami
+// states for an account of the EU region on its free plan: change one, change
+// the other. The six months are that plan's retention.
+export const PRIVACY = {
+  title: { fr: 'Confidentialité', en: 'Privacy' },
+  intro: {
+    fr: 'Ce site n’utilise aucun cookie, aucune publicité et aucun formulaire. Responsable du traitement :',
+    en: 'This site uses no cookie, no advertising and no form. Data controller:',
+  },
+  audienceTitle: { fr: 'Mesure d’audience', en: 'Audience measurement' },
+  audienceText: {
+    fr: 'Pour savoir quelles pages sont lues et d’où viennent les visites (le QR code d’une carte de visite, par exemple), ce site utilise Umami Cloud, un service d’Umami Software, Inc. À chaque page vue, il reçoit l’adresse et le titre de la page, la page d’où vous venez, la taille de votre écran et la langue de votre navigateur. Il en déduit votre navigateur, votre système, le type d’appareil et une localisation approximative (pays, région, ville).',
+    en: 'To know which pages are read and where visits come from (the QR code of a business card, for instance), this site uses Umami Cloud, a service of Umami Software, Inc. With each page view it receives the address and the title of the page, the page you came from, the size of your screen and the language of your browser. From these it works out your browser, your system, the kind of device and an approximate location (country, region, city).',
+  },
+  addressTitle: { fr: 'Adresse IP', en: 'IP address' },
+  addressText: {
+    fr: 'Umami s’en sert le temps de calculer cette localisation et un identifiant de visiteur qui change chaque mois. Elle n’est pas conservée dans les statistiques, mais peut figurer dans les journaux techniques d’Umami et de ses prestataires.',
+    en: 'Umami uses it for as long as it takes to work out this location and a visitor identifier that changes every month. It is not kept in the statistics, but may appear in the technical logs of Umami and of its providers.',
+  },
+  storageTitle: { fr: 'Hébergement et durée', en: 'Hosting and retention' },
+  storageText: {
+    fr: 'Les statistiques sont stockées dans l’Union européenne et conservées six mois. L’acheminement des requêtes et les journaux techniques peuvent passer par des prestataires d’Umami établis aux États-Unis.',
+    en: 'The statistics are stored in the European Union and kept for six months. Request routing and technical logs may go through providers of Umami established in the United States.',
+  },
+  basisTitle: { fr: 'Base légale', en: 'Legal basis' },
+  basisText: {
+    fr: 'Cette mesure repose sur mon intérêt légitime à connaître la fréquentation du site. Elle ne sert ni à vous identifier ni à vous suivre sur d’autres sites.',
+    en: 'This measurement rests on my legitimate interest in knowing how the site is visited. It serves neither to identify you nor to follow you on other sites.',
+  },
+  refusalTitle: { fr: 'Vous y opposer', en: 'Objecting to it' },
+  refusalText: {
+    fr: 'Vous pouvez désactiver la mesure sur cet appareil. Ce choix est enregistré dans votre navigateur.',
+    en: 'You can turn the measurement off on this device. This choice is kept in your browser.',
+  },
+  refuse: {
+    fr: 'Désactiver la mesure sur cet appareil',
+    en: 'Turn the measurement off on this device',
+  },
+  accept: { fr: 'Réactiver la mesure', en: 'Turn the measurement back on' },
+  refused: {
+    fr: 'La mesure est désactivée sur cet appareil.',
+    en: 'The measurement is off on this device.',
+  },
+  unsaved: {
+    fr: 'Ce navigateur n’a pas pu enregistrer votre choix : la mesure reste active.',
+    en: 'This browser could not keep your choice: the measurement stays on.',
+  },
+  othersTitle: { fr: 'Autres services', en: 'Other services' },
+  othersText: {
+    fr: 'Le site est hébergé par Cloudflare. Les polices sont chargées depuis Google Fonts et les photos depuis Wikimedia Commons. Pour afficher les pages, votre navigateur s’adresse à ces services, qui reçoivent votre adresse IP comme tout serveur web.',
+    en: 'The site is hosted by Cloudflare. Fonts are loaded from Google Fonts and photos from Wikimedia Commons. To display the pages, your browser calls these services, which receive your IP address as any web server does.',
+  },
+  preferencesTitle: { fr: 'Vos préférences', en: 'Your preferences' },
+  preferencesText: {
+    fr: 'La langue et le thème que vous choisissez sont enregistrés dans votre navigateur et n’en sortent pas.',
+    en: 'The language and the theme you choose are kept in your browser and never leave it.',
+  },
+  mailTitle: { fr: 'Courriel', en: 'Email' },
+  mailText: {
+    fr: 'Si vous m’écrivez, votre adresse et votre message ne servent qu’à vous répondre.',
+    en: 'If you write to me, your address and your message are only used to answer you.',
+  },
+  rightsTitle: { fr: 'Vos droits', en: 'Your rights' },
+  rightsText: {
+    fr: 'Vous pouvez demander l’accès à vos données, leur rectification ou leur effacement, ou vous opposer à leur traitement, en m’écrivant. Les statistiques ne permettent pas de retrouver les visites d’une personne : pour elles, le bouton ci-dessus est le moyen de vous opposer. Vous pouvez aussi adresser une réclamation à la CNIL :',
+    en: 'You can ask for access to your data, for its correction or its erasure, or object to its processing, by writing to me. The statistics do not allow the visits of one person to be found: for them, the button above is the way to object. You can also lodge a complaint with the CNIL, the French data protection authority:',
+  },
+  updated: {
+    fr: 'Mise à jour : 10 décembre 2026',
+    en: 'Updated: 10 December 2026',
+  },
+} satisfies Record<string, Localized>
+
+// Where a complaint is lodged with the French data protection authority.
+export const CNIL_COMPLAINT = {
+  label: 'cnil.fr',
+  url: 'https://www.cnil.fr/fr/plaintes',
+} as const
+
 // The name written on each kind of note of a diagram. `box` has none.
 export const NOTE_KIND_NAMES: Readonly<Record<NoteKind, Localized>> = {
   event: { fr: 'Événement', en: 'Event' },
