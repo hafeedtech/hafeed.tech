@@ -11,6 +11,18 @@ In development, `DevToolsVite.plugin()` (`@effect/ui-devtools`) adds an inspecto
 - The hooks reject such commits (`.lefthook/commit-msg/no-signature.sh`, `no-llm.sh`) and check again everything about to be pushed (`.lefthook/pre-push/check-commits.sh`). Never bypass them: no `--no-verify`, no `LEFTHOOK=0`.
 - The author and committer email is always the GitHub noreply address (`13577940+hafeedtech@users.noreply.github.com`, set in the repository's git config), never a personal or work address: `.lefthook/commit-msg/private-email.sh` rejects any other, and the `pre-push` check runs it again on every commit and tag.
 
+## Branches
+
+- A merged branch is deleted, here and on the remote. Never leave one behind, and never recreate one to keep it around.
+- On GitHub, "Automatically delete head branches" is on (`delete_branch_on_merge`): merging a pull request deletes its branch.
+- Locally, `.lefthook/post-merge/delete-merged-branches.sh` deletes the merged local branches, then the merged remote ones, which covers a branch merged here and pushed without a pull request. It runs after a pull that brings commits (`post-merge`, after a fetch that prunes) and after every branch switch (`post-checkout`, from the refs already known: it only talks to the remote when it has a branch to delete there). A pull that is already up to date, or that rebases local commits, does not run it: the next switch does.
+- What counts as merged:
+  - a branch that still has commits of its own, when merging it into `origin/main` would change nothing there (squash, rebase);
+  - a branch whose tip is in `origin/main`, when that tip came in through a merge commit, or was committed on the branch itself (fast-forward, read from the branch's reflog).
+- In doubt a branch is kept, because deleting one that was not merged loses work. So are kept: `main`, a branch checked out here or in another worktree, a branch with work that is not in `origin/main` (even if its remote branch is gone: a pull request closed without merging), a branch that changes nothing (an empty commit), and a branch that only points at the history of `main` (just created, behind, `git push origin main:preview`). A remote branch is deleted with a lease, so only if it has not moved since the last fetch.
+- Two merged branches are not recognised, and are deleted by hand: one whose lines were changed again on `main` before the cleanup ran, and one whose squash was reverted on `main`.
+- When you merge a branch yourself, check afterwards that it is gone on both sides (`git branch -a`); if a hook did not run, run it: `pnpm exec lefthook run post-merge`.
+
 ## Project Notes
 
 - Portfolio hafeed.tech : panneaux plein écran dans une grille 2D (colonnes = sections, lignes = sous-panneaux).

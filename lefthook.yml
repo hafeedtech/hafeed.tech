@@ -22,3 +22,19 @@ pre-push:
       script: check-commits.sh
       runner: sh
       use_stdin: true
+
+# A merged branch is deleted, here and on the remote: after a pull, and after
+# a branch switch (which covers a branch merged here and pushed without a pull
+# request). On GitHub, "Automatically delete head branches" does the same when
+# a pull request is merged.
+post-merge:
+  jobs:
+    - name: delete-merged-branches
+      script: delete-merged-branches.sh
+      runner: sh
+
+post-checkout:
+  jobs:
+    - name: delete-merged-branches
+      script: delete-merged-branches.sh
+      runner: sh
