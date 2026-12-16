@@ -10,7 +10,6 @@ import {
   codeLines,
 } from './articleMarkdown'
 import {
-  ARTICLES_COLUMN,
   articleAt,
   articleBlocks,
   articleMeta,
@@ -40,16 +39,26 @@ import {
 } from './content'
 import { CNIL_COMPLAINT, NOTE_KIND_NAMES, PRIVACY, UI } from './copy'
 import {
+  ARTICLES_COLUMN,
+  CLIENTS_POSITION,
+  CONTACT_POSITION,
   type Direction,
+  EXPERTISE_COLUMN,
+  EXPERTISE_POSITION,
   HOME,
   type Position,
+  TECHNOLOGIES_POSITION,
+  WRITING_POSITION,
   canMove,
   columnSize,
   flowSize,
   linearIndex,
+  matchExpertiseRow,
+  rolePosition,
 } from './grid'
 import { type Logo, type LogoKind, type SelectedLogo } from './logos'
 import { type AudienceMeasurement, type CopyFeedback, type Model } from './main'
+import { pageName, sectionLabel } from './markdown'
 import { type Delimiter, type MathNode, type MathNodes, mathText } from './math'
 import { Message } from './message'
 import { ListenForPageInput } from './pageInput'
@@ -95,6 +104,11 @@ const pad = (value: number): string => value.toString().padStart(2, '0')
 
 const eyebrow = (text: string, h: H): Content =>
   h.p.class('eyebrow').children(text)
+
+// A panel opens with the number of its section, the one the bottom bar
+// counts ("02 / 04"), and its own name.
+const sectionEyebrow = (column: number, name: string, h: H): Content =>
+  eyebrow(`${pad(column + 1)} / ${name}`, h)
 
 // The active panel's title is the page's h1 (other panels are inert and
 // hidden). It takes focus after a move, so keyboard users keep their place.
@@ -296,10 +310,10 @@ const homePanel = (
       .class('lead mt-8 max-w-xl')
       .children(localize(language, IDENTITY.pitch)),
     h.div.class('mt-10 flex flex-wrap gap-3').children(
-      panelLink({ column: 1, row: 0 }, h)
+      panelLink(EXPERTISE_POSITION, h)
         .class('btn btn-primary')
         .children(`${localize(language, UI.discover)} →`),
-      panelLink({ column: 5, row: 0 }, h)
+      panelLink(CONTACT_POSITION, h)
         .class('btn btn-ghost')
         .children(localize(language, UI.contactMe)),
     ),
@@ -313,13 +327,17 @@ const homePanel = (
 
 const rolesOverviewPanel = (language: Language, h: H): Content =>
   h.div.class('w-full').children(
-    eyebrow(`02 / ${localize(language, UI.rolesEyebrow)}`, h),
+    sectionEyebrow(
+      EXPERTISE_COLUMN,
+      sectionLabel(EXPERTISE_POSITION, language),
+      h,
+    ),
     panelTitle(localize(language, UI.rolesTitle), h),
     lead(localize(language, UI.rolesLead), h),
     h.ol.class('index-list mt-10').children(
       Array.map(ROLES, (role, index) =>
         h.li.key(role.id).children(
-          panelLink({ column: 1, row: index + 1 }, h)
+          panelLink(rolePosition(index), h)
             .class('index-row')
             .children(
               h.span
@@ -344,6 +362,21 @@ const rolesOverviewPanel = (language: Language, h: H): Content =>
         ),
       ),
     ),
+    // The two other pages of the section. Below 640px there is neither a
+    // page index nor arrows in the bottom bar: these links are the only way
+    // there without going through every role.
+    h.p
+      .class('eyebrow mt-5 flex flex-wrap items-center gap-x-6 gap-y-1')
+      .children(
+        h.span(localize(language, UI.seeAlso)),
+        Array.map([TECHNOLOGIES_POSITION, CLIENTS_POSITION], position =>
+          panelLink(position, h)
+            .key(positionToPath(position))
+            // Tall enough to be tapped (24px, WCAG 2.5.8).
+            .class('text-link inline-flex min-h-6 items-center text-ink')
+            .children(`${pageName(position, language)} →`),
+        ),
+      ),
   )
 
 const rolePanel = (
@@ -353,8 +386,11 @@ const rolePanel = (
   h: H,
 ): Content =>
   h.div.class('w-full').children(
-    eyebrow(
-      `${pad(index + 1)} / ${pad(ROLES.length)} — ${localize(language, UI.rolesEyebrow)}`,
+    // Its rank is spelled out ("2 sur 4"): there are as many roles as
+    // sections, and "02 / 04" is what the bottom bar counts sections with.
+    sectionEyebrow(
+      EXPERTISE_COLUMN,
+      `${localize(language, UI.rolesEyebrow)} — ${index + 1} ${localize(language, UI.of)} ${ROLES.length}`,
       h,
     ),
     panelTitle(localize(language, role.title), h),
@@ -672,7 +708,11 @@ const technologiesPanel = (
   h.div
     .class('w-full')
     .children(
-      eyebrow(`03 / ${localize(language, UI.stackEyebrow)}`, h),
+      sectionEyebrow(
+        TECHNOLOGIES_POSITION.column,
+        localize(language, UI.stackEyebrow),
+        h,
+      ),
       panelTitle(localize(language, UI.stackTitle), h),
       lead(localize(language, UI.stackLead), h),
       logoCarouselView(
@@ -687,7 +727,7 @@ const technologiesPanel = (
 
 const publicationsPanel = (language: Language, h: H): Content =>
   h.div.class('w-full').children(
-    eyebrow(`04 / ${localize(language, UI.articlesEyebrow)}`, h),
+    sectionEyebrow(ARTICLES_COLUMN, localize(language, UI.articlesEyebrow), h),
     panelTitle(localize(language, UI.publicationsTitle), h),
     lead(localize(language, UI.publicationsLead), h),
     h.ol.class('index-list mt-10').children(
@@ -1273,10 +1313,10 @@ const articlePanel = (
         ),
       ),
     h.div.class('rule mt-12 flex flex-wrap items-center gap-3 pt-6').children(
-      panelLink({ column: ARTICLES_COLUMN, row: 0 }, h)
+      panelLink(WRITING_POSITION, h)
         .class('btn btn-ghost')
         .children(`← ${localize(language, UI.allArticles)}`),
-      panelLink({ column: 5, row: 0 }, h)
+      panelLink(CONTACT_POSITION, h)
         .class('btn btn-primary')
         .children(localize(language, UI.contactMe)),
     ),
@@ -1288,26 +1328,25 @@ const clientsPanel = (
   isCarouselPaused: boolean,
   h: H,
 ): Content =>
-  h.div.class('w-full').children(
-    eyebrow(
-      `05 / ${pipe(
-        Array.get(SECTIONS, 4),
-        Option.map(section => localize(language, section.label)),
-        Option.getOrElse(() => ''),
-      )}`,
-      h,
-    ),
-    panelTitle(localize(language, UI.clientsTitle), h),
-    lead(localize(language, UI.clientsLead), h),
-    logoCarouselView(
-      language,
-      'Client',
-      clientItems,
-      maybeSelectedLogo,
-      isCarouselPaused,
-      h,
-    ),
-  )
+  h.div
+    .class('w-full')
+    .children(
+      sectionEyebrow(
+        CLIENTS_POSITION.column,
+        localize(language, UI.clientsEyebrow),
+        h,
+      ),
+      panelTitle(localize(language, UI.clientsTitle), h),
+      lead(localize(language, UI.clientsLead), h),
+      logoCarouselView(
+        language,
+        'Client',
+        clientItems,
+        maybeSelectedLogo,
+        isCarouselPaused,
+        h,
+      ),
+    )
 
 const photoCreditsView = (language: Language, h: H): Content =>
   h.details.class('photo-credits').children(
@@ -1437,7 +1476,11 @@ const contactPanel = (
 ): Content =>
   h.div.class('flex w-full flex-col gap-14').children(
     h.div(
-      eyebrow('06 / Contact', h),
+      sectionEyebrow(
+        CONTACT_POSITION.column,
+        sectionLabel(CONTACT_POSITION, language),
+        h,
+      ),
       panelTitle(localize(language, UI.contactTitle), h),
       lead(localize(language, UI.contactLead), h),
       h.a
@@ -1503,17 +1546,15 @@ const panelContent = (
     Match.when('home', () =>
       homePanel(language, brandTypingCount, isNameCardOpen, h),
     ),
-    Match.when('roles', () =>
-      pipe(
-        Array.get(ROLES, row - 1),
-        Option.match({
-          onNone: () => rolesOverviewPanel(language, h),
-          onSome: role => rolePanel(language, role, row - 1, h),
-        }),
-      ),
-    ),
-    Match.when('stack', () =>
-      technologiesPanel(language, maybeSelectedLogo, isCarouselPaused, h),
+    Match.when('expertise', () =>
+      matchExpertiseRow(row, {
+        onOverview: () => rolesOverviewPanel(language, h),
+        onRole: (role, index) => rolePanel(language, role, index, h),
+        onTechnologies: () =>
+          technologiesPanel(language, maybeSelectedLogo, isCarouselPaused, h),
+        onClients: () =>
+          clientsPanel(language, maybeSelectedLogo, isCarouselPaused, h),
+      }),
     ),
     Match.when('publications', () =>
       pipe(
@@ -1532,31 +1573,12 @@ const panelContent = (
         }),
       ),
     ),
-    Match.when('clients', () =>
-      clientsPanel(language, maybeSelectedLogo, isCarouselPaused, h),
-    ),
     Match.when('contact', () => contactPanel(language, audienceMeasurement, h)),
     Match.exhaustive,
   )
 
 const panelLabel = (language: Language, column: number, row: number): string =>
-  pipe(
-    Array.get(SECTIONS, column),
-    Option.map(section => {
-      const sectionLabel = localize(language, section.label)
-      const rowTitle =
-        section.id === 'roles'
-          ? Option.map(Array.get(ROLES, row - 1), role => role.title)
-          : section.id === 'publications'
-            ? Option.map(Array.get(ARTICLES, row - 1), article => article.title)
-            : Option.none()
-      return Option.match(rowTitle, {
-        onNone: () => sectionLabel,
-        onSome: title => localize(language, title),
-      })
-    }),
-    Option.getOrElse(() => IDENTITY.domain),
-  )
+  pageName({ column, row }, language)
 
 // PHOTO
 
@@ -1891,7 +1913,7 @@ const readingBarView = (
       .attr('aria-valuemax', '100')
       .attr('aria-valuenow', `${model.readingProgress}`)
       .style({ '--reading-progress': `${model.readingProgress / 100}` }),
-    panelLink({ column: ARTICLES_COLUMN, row: 0 }, h)
+    panelLink(WRITING_POSITION, h)
       .class('reading-back')
       .children(`← ${localize(model.language, UI.articlesEyebrow)}`),
     h.p
@@ -2063,10 +2085,10 @@ const notFoundView = (language: Language, h: H): Content =>
           panelLink(HOME, h)
             .class('btn btn-primary')
             .children(`${localize(language, UI.backHome)} →`),
-          panelLink({ column: 1, row: 0 }, h)
+          panelLink(EXPERTISE_POSITION, h)
             .class('btn btn-ghost')
-            .children(localize(language, UI.rolesEyebrow)),
-          panelLink({ column: 5, row: 0 }, h)
+            .children(sectionLabel(EXPERTISE_POSITION, language)),
+          panelLink(CONTACT_POSITION, h)
             .class('btn btn-ghost')
             .children(localize(language, UI.contactMe)),
         ),

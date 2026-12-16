@@ -13,7 +13,7 @@ import {
 const SCANNED =
   'https://hafeed.tech/?utm_source=card&utm_medium=qr&utm_campaign=premium'
 const HOME_TITLE = 'hafeed.tech — Direction technique'
-const EXPERTISE_TITLE = 'Accompagnement — hafeed.tech'
+const EXPERTISE_TITLE = 'Expertise — hafeed.tech'
 
 // A page opened at `href`, with `pin` run as the inline script runs it.
 const opened = (

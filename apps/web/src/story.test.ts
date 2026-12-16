@@ -1,4 +1,4 @@
-import { Array, Effect, Option } from 'effect'
+import { Array, Effect, Option, pipe } from 'effect'
 import { Command, Component, Router } from 'effect/ui'
 import { HtmlCommand } from 'effect/ui/html'
 import { Story } from 'effect/ui/testing'
@@ -25,9 +25,14 @@ import {
   localize,
 } from './content'
 import {
+  ARTICLES_COLUMN,
+  CLIENTS_POSITION,
   COLUMN_SIZES,
+  CONTACT_POSITION,
   FLOW_COLUMN_SIZES,
   LAST_COLUMN,
+  type Position,
+  TECHNOLOGIES_POSITION,
   canMove,
   isInFlow,
   linearIndex,
@@ -94,6 +99,7 @@ import {
   resolvePath,
   runCommand,
 } from './terminal'
+import { documentTitle } from './view'
 
 const riemannArticle = ARTICLES.find(
   article => article.slug === 'from-the-factorial-to-the-riemann-hypothesis',
@@ -119,6 +125,10 @@ const expectPosition =
     return s
   }
 
+const atPosition = ({ column, row }: Position): Model => at(column, row)
+
+const expectAt = ({ column, row }: Position) => expectPosition(column, row)
+
 // The URL follows each move by replacing the current history entry.
 const replaceUrl = (path: string) =>
   Router.replace(AppRoute, urlToRoute(path)).pipe(Command.asNoop)
@@ -136,9 +146,14 @@ describe('grid', () => {
 
   test('every article has its own photo', () => {
     Array.forEach(ARTICLES, (article, index) => {
-      expect(Option.isSome(photoFor(3, index + 1)), article.slug).toBe(true)
+      expect(
+        Option.isSome(photoFor(ARTICLES_COLUMN, index + 1)),
+        article.slug,
+      ).toBe(true)
     })
-    expect(Option.isNone(photoFor(3, ARTICLES.length + 1))).toBe(true)
+    expect(Option.isNone(photoFor(ARTICLES_COLUMN, ARTICLES.length + 1))).toBe(
+      true,
+    )
   })
 
   test('has four roles, each with its own photo', () => {
@@ -148,23 +163,55 @@ describe('grid', () => {
     })
   })
 
+  test('the footer lists four sections', () => {
+    expect(Array.map(SECTIONS, section => section.label.fr)).toEqual([
+      'Accueil',
+      'Expertise',
+      'Articles',
+      'Contact',
+    ])
+  })
+
+  test('the expertise section ends with the technologies and the clients', () => {
+    const lastRole = { column: 1, row: ROLES.length }
+    expect(move(lastRole, 'Down')).toEqual(TECHNOLOGIES_POSITION)
+    expect(move(TECHNOLOGIES_POSITION, 'Down')).toEqual(CLIENTS_POSITION)
+    expect(move(CLIENTS_POSITION, 'Up')).toEqual(TECHNOLOGIES_POSITION)
+    expect(TECHNOLOGIES_POSITION.column).toBe(1)
+    expect(CLIENTS_POSITION.column).toBe(1)
+    expect(isInFlow(TECHNOLOGIES_POSITION)).toBe(true)
+    expect(isInFlow(CLIENTS_POSITION)).toBe(true)
+  })
+
+  test('the technologies and the clients each have their own photo', () => {
+    const photos = Array.map(
+      [TECHNOLOGIES_POSITION, CLIENTS_POSITION],
+      ({ column, row }) => photoFor(column, row),
+    )
+    expect(Array.every(photos, Option.isSome)).toBe(true)
+    expect(photos[0]).not.toEqual(photos[1])
+    Array.makeBy(ROLES.length + 1, row => {
+      expect(photos).not.toContainEqual(photoFor(1, row))
+    })
+  })
+
   test('left and right change section and reset to the first panel', () => {
     expect(move({ column: 1, row: 4 }, 'Right')).toEqual({ column: 2, row: 0 })
     expect(move({ column: 1, row: 4 }, 'Left')).toEqual({ column: 0, row: 0 })
+    expect(move(CLIENTS_POSITION, 'Right')).toEqual({ column: 2, row: 0 })
   })
 
   test('down past the last panel of a section continues to the next section', () => {
-    expect(move({ column: 1, row: ROLES.length }, 'Down')).toEqual({
-      column: 2,
+    expect(move(CLIENTS_POSITION, 'Down')).toEqual({
+      column: ARTICLES_COLUMN,
       row: 0,
     })
   })
 
   test('up from the first panel goes to the last panel of the previous section', () => {
-    expect(move({ column: 2, row: 0 }, 'Up')).toEqual({
-      column: 1,
-      row: ROLES.length,
-    })
+    expect(move({ column: ARTICLES_COLUMN, row: 0 }, 'Up')).toEqual(
+      CLIENTS_POSITION,
+    )
   })
 
   test('stays put at the edges of the grid', () => {
@@ -185,6 +232,23 @@ describe('grid', () => {
     expect(legacyHashToPosition('')).toEqual(Option.none())
   })
 
+  // These links were written when the grid had six columns: home, expertise,
+  // technologies, writing, clients, contact.
+  test('a deep-link hash still names the panel it was written for', () => {
+    const pathOf = (hash: string): Option.Option<string> =>
+      Option.map(legacyHashToPosition(hash), positionToPath)
+    expect(pathOf('#/0/0')).toEqual(Option.some('/'))
+    expect(pathOf('#/1/0')).toEqual(Option.some('/expertise'))
+    expect(pathOf('#/1/4')).toEqual(Option.some('/expertise/ai'))
+    expect(pathOf('#/2/0')).toEqual(Option.some('/technologies'))
+    expect(pathOf('#/3/0')).toEqual(Option.some('/writing'))
+    expect(pathOf('#/4/0')).toEqual(Option.some('/clients'))
+    expect(pathOf('#/5/0')).toEqual(Option.some('/contact'))
+    expect(pathOf('#/1/5')).toEqual(Option.none())
+    expect(pathOf('#/2/1')).toEqual(Option.none())
+    expect(pathOf('#/6/0')).toEqual(Option.none())
+  })
+
   test('every panel has a semantic path that parses back to it', () => {
     expect(ALL_PATHS).toEqual([
       '/',
@@ -194,11 +258,11 @@ describe('grid', () => {
       '/expertise/product',
       '/expertise/ai',
       '/technologies',
+      '/clients',
       '/writing',
       '/writing/from-the-factorial-to-the-riemann-hypothesis',
       '/writing/domain-driven-design-from-sticky-notes-to-code',
       '/writing/generative-ai-without-the-hype',
-      '/clients',
       '/contact',
     ])
     Array.forEach(COLUMN_SIZES, (size, column) =>
@@ -219,25 +283,22 @@ describe('grid', () => {
   })
 
   test('articles are left out of the main journey', () => {
-    const writing = { column: 3, row: 0 }
-    const clients = { column: 4, row: 0 }
-    expect(move(writing, 'Down')).toEqual(clients)
-    expect(move(clients, 'Up')).toEqual(writing)
-    expect(isInFlow({ column: 3, row: 1 })).toBe(false)
+    const writing = { column: ARTICLES_COLUMN, row: 0 }
+    expect(move(writing, 'Down')).toEqual(CONTACT_POSITION)
+    expect(move(CONTACT_POSITION, 'Up')).toEqual(writing)
+    expect(isInFlow({ column: ARTICLES_COLUMN, row: 1 })).toBe(false)
   })
 
   test('arrows inside the articles move between articles only', () => {
     const lastRow = ARTICLES.length
-    expect(move({ column: 3, row: 1 }, 'Up')).toEqual({ column: 3, row: 0 })
-    expect(canMove({ column: 3, row: lastRow }, 'Down')).toBe(false)
-    expect(move({ column: 3, row: lastRow }, 'Left')).toEqual({
-      column: 2,
-      row: 0,
+    const article = (row: number): Position => ({
+      column: ARTICLES_COLUMN,
+      row,
     })
-    expect(move({ column: 3, row: lastRow }, 'Right')).toEqual({
-      column: 4,
-      row: 0,
-    })
+    expect(move(article(1), 'Up')).toEqual(article(0))
+    expect(canMove(article(lastRow), 'Down')).toBe(false)
+    expect(move(article(lastRow), 'Left')).toEqual({ column: 1, row: 0 })
+    expect(move(article(lastRow), 'Right')).toEqual(CONTACT_POSITION)
   })
 
   test('unknown paths do not map to a panel', () => {
@@ -402,7 +463,7 @@ describe('update', () => {
       )
         .expectExact(replaceUrl('/clients'))
         .resolve(Router.Replace, 'navigated')
-      expect(s.model.position).toEqual({ column: 4, row: 0 })
+      expect(s.model.position).toEqual(CLIENTS_POSITION)
       expect(s.model.language).toBe('en')
       expect(s.model.themePreference).toBe('Dark')
     }),
@@ -507,7 +568,7 @@ describe('update', () => {
 
   it.effect('clicking a logo opens its full-screen description', () =>
     Effect.gen(function* () {
-      const s = yield* storyOf(at(2, 0))
+      const s = yield* storyOf(atPosition(TECHNOLOGIES_POSITION))
       s.send(
         Message.ClickedLogo({ kind: 'Technology', id: 'react' }),
       ).expectNone()
@@ -520,14 +581,14 @@ describe('update', () => {
   it.effect('navigation is frozen while a description is open', () =>
     Effect.gen(function* () {
       const s = yield* storyOf({
-        ...at(4, 0),
+        ...atPosition(CLIENTS_POSITION),
         maybeSelectedLogo: Option.some({ kind: 'Client', id: 'kering' }),
       })
       s.send(Message.PressedKey({ key: 'ArrowRight' }))
         .send(Message.Wheeled({ deltaX: 0, deltaY: 120 }))
         .send(Message.ClickedArrow({ direction: 'Left' }))
         .expectNone()
-        .pipe(expectPosition(4, 0))
+        .pipe(expectAt(CLIENTS_POSITION))
     }),
   )
 
@@ -536,7 +597,7 @@ describe('update', () => {
     () =>
       Effect.gen(function* () {
         const s = yield* storyOf({
-          ...at(4, 0),
+          ...atPosition(CLIENTS_POSITION),
           maybeSelectedLogo: Option.some({ kind: 'Client', id: 'kering' }),
         })
         s.send(Message.PressedKey({ key: 'Escape' }))
@@ -554,7 +615,7 @@ describe('update', () => {
     'a horizontal swipe inside the carousel does not change section',
     () =>
       Effect.gen(function* () {
-        const s = yield* storyOf(at(2, 0))
+        const s = yield* storyOf(atPosition(TECHNOLOGIES_POSITION))
         s.send(
           Message.StartedTouch({
             x: 300,
@@ -566,13 +627,13 @@ describe('update', () => {
         )
           .send(Message.EndedTouch({ x: 80, y: 405 }))
           .expectNone()
-          .pipe(expectPosition(2, 0))
+          .pipe(expectAt(TECHNOLOGIES_POSITION))
       }),
   )
 
   it.effect('clicking the brand replays the typing and goes home', () =>
     Effect.gen(function* () {
-      const s = yield* storyOf(at(3, 0))
+      const s = yield* storyOf(at(ARTICLES_COLUMN, 0))
       s.send(Message.ClickedBrand())
         .expectExact(replaceUrl('/'), FocusActivePanel.make())
         .pipe(moved)
@@ -611,9 +672,9 @@ describe('markdown versions', () => {
       '/expertise.md',
       ...Array.map(ROLES, role => `/expertise/${role.id}.md`),
       '/technologies.md',
+      '/clients.md',
       '/writing.md',
       ...Array.map(ARTICLES, article => `/writing/${article.slug}.md`),
-      '/clients.md',
       '/contact.md',
       '/.md',
       '/llms.txt',
@@ -630,11 +691,63 @@ describe('markdown versions', () => {
   })
 
   test('the clients page lists every client', () => {
-    const markdown = pageMarkdown({ column: 4, row: 0 }, 'fr')
+    const markdown = pageMarkdown(CLIENTS_POSITION, 'fr')
     Array.forEach(CLIENTS, client => {
       expect(markdown).toContain(`## ${client.name}`)
     })
     expect(markdown).toContain('url: https://hafeed.tech/clients')
+  })
+
+  test('the technologies and the clients belong to the expertise section', () => {
+    expect(pageMarkdown(TECHNOLOGIES_POSITION, 'fr')).toContain(
+      [
+        'title: "Technologies — hafeed.tech"',
+        'url: https://hafeed.tech/technologies',
+        'section: "Expertise"',
+      ].join('\n'),
+    )
+    expect(pageMarkdown(CLIENTS_POSITION, 'fr')).toContain(
+      [
+        'title: "Références — hafeed.tech"',
+        'url: https://hafeed.tech/clients',
+        'section: "Expertise"',
+      ].join('\n'),
+    )
+    expect(pageMarkdown(CLIENTS_POSITION, 'en')).toContain(
+      'title: "Clients — hafeed.tech"',
+    )
+  })
+
+  test('the home page still links to the technologies and the clients', () => {
+    const home = pageMarkdown({ column: 0, row: 0 }, 'fr')
+    expect(home).toContain(
+      [
+        '- [Expertise](https://hafeed.tech/expertise.md)',
+        '- [Technologies](https://hafeed.tech/technologies.md)',
+        '- [Références](https://hafeed.tech/clients.md)',
+        '- [Articles](https://hafeed.tech/writing.md)',
+        '- [Contact](https://hafeed.tech/contact.md)',
+      ].join('\n'),
+    )
+  })
+
+  test('the expertise page lists its areas, then the technologies and the clients', () => {
+    const expertise = pageMarkdown({ column: 1, row: 0 }, 'fr')
+    const technologies = expertise.indexOf(
+      '- [Technologies](https://hafeed.tech/technologies.md) : Des outils éprouvés, choisis pour durer.',
+    )
+    const clients = expertise.indexOf(
+      '- [Références](https://hafeed.tech/clients.md) : Ils me font confiance.',
+    )
+    expect(
+      expertise.indexOf('(https://hafeed.tech/expertise/ai.md)'),
+    ).toBeGreaterThan(0)
+    expect(technologies).toBeGreaterThan(
+      expertise.indexOf('(https://hafeed.tech/expertise/ai.md)'),
+    )
+    expect(clients).toBeGreaterThan(technologies)
+    // Apart from the four areas the lead announces.
+    expect(expertise).toContain('métiers.\n\n## Voir aussi\n\n- [Technologies]')
   })
 
   test('llms.txt indexes every page', () => {
@@ -661,13 +774,13 @@ describe('markdown versions', () => {
     }
     expect(
       endsTheLinks(
-        pageMarkdown({ column: 5, row: 0 }, 'fr'),
+        pageMarkdown(CONTACT_POSITION, 'fr'),
         `- Code source : ${repository}`,
       ),
     ).toBe(true)
     expect(
       endsTheLinks(
-        pageMarkdown({ column: 5, row: 0 }, 'en'),
+        pageMarkdown(CONTACT_POSITION, 'en'),
         `- Source code : ${repository}`,
       ),
     ).toBe(true)
@@ -680,7 +793,7 @@ describe('markdown versions', () => {
   })
 
   test('placeholder contact links are left out', () => {
-    expect(pageMarkdown({ column: 5, row: 0 }, 'fr')).not.toContain('TODO')
+    expect(pageMarkdown(CONTACT_POSITION, 'fr')).not.toContain('TODO')
   })
 })
 
@@ -733,12 +846,59 @@ describe('seo', () => {
         '@id': 'https://hafeed.tech/expertise/leadership#service',
       }),
     )
-    const clientsJson = JSON.stringify(graph(4, 0))
+    const clientsJson = JSON.stringify(
+      graph(CLIENTS_POSITION.column, CLIENTS_POSITION.row),
+    )
     Array.forEach(CLIENTS, client => {
       expect(clientsJson).toContain(`"name":"${client.name}"`)
     })
-    expect(JSON.stringify(graph(5, 0))).not.toContain('TODO')
+    expect(
+      JSON.stringify(graph(CONTACT_POSITION.column, CONTACT_POSITION.row)),
+    ).not.toContain('TODO')
     expect(JSON.stringify(graph(1, 2))).toContain('BreadcrumbList')
+  })
+
+  // The nodes of a page's JSON-LD graph, as they are once serialised.
+  const graphOf = (
+    position: Position,
+  ): ReadonlyArray<
+    Readonly<{
+      '@type': string
+      itemListElement?: ReadonlyArray<Readonly<{ name: string; item: string }>>
+    }>
+  > => JSON.parse(JSON.stringify(structuredData(position, 'Titre')))['@graph']
+
+  test('the contact page is a ContactPage', () => {
+    const types = (position: Position): ReadonlyArray<string> =>
+      Array.map(graphOf(position), node => node['@type'])
+    expect(types(CONTACT_POSITION)).toContain('ContactPage')
+    expect(types(CLIENTS_POSITION)).not.toContain('ContactPage')
+    expect(types({ column: ARTICLES_COLUMN, row: 0 })).not.toContain(
+      'ContactPage',
+    )
+  })
+
+  test('the breadcrumb of a page of the expertise section ends with that page', () => {
+    const crumbs = (position: Position): ReadonlyArray<ReadonlyArray<string>> =>
+      pipe(
+        graphOf(position),
+        Array.flatMap(node => node.itemListElement ?? []),
+        Array.map(crumb => [crumb.name, crumb.item]),
+      )
+    expect(crumbs(TECHNOLOGIES_POSITION)).toEqual([
+      ['Accueil', 'https://hafeed.tech/'],
+      ['Expertise', 'https://hafeed.tech/expertise'],
+      ['Technologies', 'https://hafeed.tech/technologies'],
+    ])
+    expect(crumbs(CLIENTS_POSITION)).toEqual([
+      ['Accueil', 'https://hafeed.tech/'],
+      ['Expertise', 'https://hafeed.tech/expertise'],
+      ['Références', 'https://hafeed.tech/clients'],
+    ])
+    expect(crumbs({ column: 1, row: 0 })).toEqual([
+      ['Accueil', 'https://hafeed.tech/'],
+      ['Expertise', 'https://hafeed.tech/expertise'],
+    ])
   })
 
   test('JSON-LD can never close its script element early', () => {
@@ -747,7 +907,7 @@ describe('seo', () => {
   })
 
   test('the page head carries description, Open Graph and alternates', () => {
-    const head = pageHead({ column: 4, row: 0 }, 'Références — hafeed.tech')
+    const head = pageHead(CLIENTS_POSITION, 'Références — hafeed.tech')
     expect(head).toContain('<meta name="description"')
     expect(head).toContain(
       '<meta property="og:title" content="Références — hafeed.tech">',
@@ -784,7 +944,7 @@ describe('social links', () => {
   })
 
   test('placeholder social links are never exposed in the page head', () => {
-    expect(pageHead({ column: 5, row: 0 }, 'Contact')).not.toContain('TODO')
+    expect(pageHead(CONTACT_POSITION, 'Contact')).not.toContain('TODO')
   })
 })
 
@@ -1349,7 +1509,7 @@ describe('articles', () => {
 
   test('an article page has its own description and a BlogPosting', () => {
     Array.forEach(ARTICLES, (article, index) => {
-      const position = { column: 3, row: index + 1 }
+      const position = { column: ARTICLES_COLUMN, row: index + 1 }
       expect(pageDescription(position, 'fr')).toBe(
         localize('fr', article.summary),
       )
@@ -1363,11 +1523,11 @@ describe('articles', () => {
     'arrow keys scroll a long panel before moving to the next one',
     () =>
       Effect.gen(function* () {
-        const s = yield* storyOf(at(3, 1))
+        const s = yield* storyOf(at(ARTICLES_COLUMN, 1))
         s.send(Message.PressedScrollKey({ key: 'ArrowDown' }))
           .expectExact(ScrollActivePanel.make({ key: 'ArrowDown' }))
           .resolve(ScrollActivePanel, Component.noop)
-          .pipe(expectPosition(3, 1))
+          .pipe(expectPosition(ARTICLES_COLUMN, 1))
       }),
   )
 })
@@ -1378,7 +1538,7 @@ describe('code blocks', () => {
 
   it.effect('the Copy button copies its block and says so for a moment', () =>
     Effect.gen(function* () {
-      const s = yield* storyOf(at(3, 1))
+      const s = yield* storyOf(at(ARTICLES_COLUMN, 1))
       s.send(Message.ClickedCopyCode({ id, code }))
         .expectExact(CopyCode.make({ id, code }))
         .resolve(CopyCode, Message.SucceededCopyCode({ id }))
@@ -1396,7 +1556,7 @@ describe('code blocks', () => {
 
   it.effect('a refused copy says so', () =>
     Effect.gen(function* () {
-      const s = yield* storyOf(at(3, 1))
+      const s = yield* storyOf(at(ARTICLES_COLUMN, 1))
       s.send(Message.ClickedCopyCode({ id, code }))
         .resolve(CopyCode, Message.FailedCopyCode({ id }))
         .expectExact(WaitForCopyFeedback.make({ id }))
@@ -1415,7 +1575,7 @@ describe('code blocks', () => {
     Effect.gen(function* () {
       const later = 'an-article:7'
       const s = yield* storyOf({
-        ...at(3, 1),
+        ...at(ARTICLES_COLUMN, 1),
         maybeCopyFeedback: Option.some({ id: later, outcome: 'Copied' }),
       })
       s.send(Message.CompletedWaitForCopyFeedback({ id })).expectNone()
@@ -1429,7 +1589,7 @@ describe('code blocks', () => {
     'a horizontal swipe inside a wide code block does not change section',
     () =>
       Effect.gen(function* () {
-        const s = yield* storyOf(at(3, 1))
+        const s = yield* storyOf(at(ARTICLES_COLUMN, 1))
         s.send(
           Message.StartedTouch({
             x: 300,
@@ -1441,7 +1601,7 @@ describe('code blocks', () => {
         )
           .send(Message.EndedTouch({ x: 80, y: 405 }))
           .expectNone()
-          .pipe(expectPosition(3, 1))
+          .pipe(expectPosition(ARTICLES_COLUMN, 1))
       }),
   )
 })
@@ -1449,7 +1609,7 @@ describe('code blocks', () => {
 describe('reading progress', () => {
   it.effect('scrolling an article updates the reading progress', () =>
     Effect.gen(function* () {
-      const s = yield* storyOf(at(3, 1))
+      const s = yield* storyOf(at(ARTICLES_COLUMN, 1))
       s.send(Message.ScrolledArticle({ progress: 40 })).expectNone()
       expect(s.model.readingProgress).toBe(40)
     }),
@@ -1457,7 +1617,7 @@ describe('reading progress', () => {
 
   it.effect('opening an article measures where the reader stands', () =>
     Effect.gen(function* () {
-      const s = yield* storyOf(at(3, 0))
+      const s = yield* storyOf(at(ARTICLES_COLUMN, 0))
       s.send(
         Message.ClickedLink({
           route: urlToRoute('/writing/generative-ai-without-the-hype'),
@@ -1482,9 +1642,12 @@ describe('reading progress', () => {
 
   it.effect('leaving the articles resets the reading progress', () =>
     Effect.gen(function* () {
-      const s = yield* storyOf({ ...at(3, 1), readingProgress: 70 })
+      const s = yield* storyOf({
+        ...at(ARTICLES_COLUMN, 1),
+        readingProgress: 70,
+      })
       s.send(Message.PressedKey({ key: 'ArrowRight' }))
-        .expectExact(replaceUrl('/clients'), FocusActivePanel.make())
+        .expectExact(replaceUrl('/contact'), FocusActivePanel.make())
         .pipe(moved)
       expect(s.model.readingProgress).toBe(0)
     }),
@@ -1503,14 +1666,28 @@ describe('reading progress', () => {
 })
 
 describe('main journey', () => {
+  test('each page of the expertise section has its own document title', () => {
+    expect(documentTitle(at(1, 0))).toBe('Expertise — hafeed.tech')
+    expect(documentTitle(at(1, 1))).toBe('Direction technique — hafeed.tech')
+    expect(documentTitle(atPosition(TECHNOLOGIES_POSITION))).toBe(
+      'Technologies — hafeed.tech',
+    )
+    expect(documentTitle(atPosition(CLIENTS_POSITION))).toBe(
+      'Références — hafeed.tech',
+    )
+    expect(
+      documentTitle({ ...atPosition(CLIENTS_POSITION), language: 'en' }),
+    ).toBe('Clients — hafeed.tech')
+  })
+
   it.effect(
-    'the wheel goes from the writing panel straight to the clients',
+    'the wheel goes from the writing panel straight to the contact',
     () =>
       Effect.gen(function* () {
-        const s = yield* storyOf(at(3, 0))
+        const s = yield* storyOf(at(ARTICLES_COLUMN, 0))
         s.send(Message.Wheeled({ deltaX: 0, deltaY: 80 }))
           .expectExact(
-            replaceUrl('/clients'),
+            replaceUrl('/contact'),
             WaitForWheelCooldown.make(),
             FocusActivePanel.make(),
           )
@@ -1520,7 +1697,7 @@ describe('main journey', () => {
             WaitForWheelCooldown,
             Message.CompletedWaitForWheelCooldown(),
           )
-          .pipe(expectPosition(4, 0))
+          .pipe(expectAt(CONTACT_POSITION))
       }),
   )
 })
@@ -1544,7 +1721,7 @@ describe('not found', () => {
 
   it.effect('going back to an unknown URL shows the 404 page', () =>
     Effect.gen(function* () {
-      const s = yield* storyOf(at(4, 0))
+      const s = yield* storyOf(atPosition(CLIENTS_POSITION))
       s.send(Message.ChangedRoute({ route: urlToRoute('/nope') })).expectNone()
       expect(s.model.page).toBe('NotFound')
     }),
@@ -1555,7 +1732,7 @@ describe('not found', () => {
       const s = yield* storyOf(notFound)
       s.send(Message.ClickedLink({ route: urlToRoute('/contact') })).pipe(moved)
       expect(s.model.page).toBe('Grid')
-      expect(s.model.position).toEqual({ column: 5, row: 0 })
+      expect(s.model.position).toEqual(CONTACT_POSITION)
     }),
   )
 
@@ -1580,14 +1757,14 @@ describe('not found', () => {
   )
 
   test('the 404 document is kept out of search results', () => {
-    expect(pageHead({ column: 5, row: 0 }, 'Contact')).not.toContain('noindex')
+    expect(pageHead(CONTACT_POSITION, 'Contact')).not.toContain('noindex')
   })
 })
 
 describe('accessibility controls', () => {
   it.effect('the pause button stops and restarts the logo carousels', () =>
     Effect.gen(function* () {
-      const s = yield* storyOf(at(4, 0))
+      const s = yield* storyOf(atPosition(CLIENTS_POSITION))
       s.send(Message.ClickedCarouselPause())
       expect(s.model.isCarouselPaused).toBe(true)
       s.send(Message.ClickedCarouselPause())
@@ -1597,7 +1774,7 @@ describe('accessibility controls', () => {
 
   it.effect('the ‹ › buttons scroll the carousel', () =>
     Effect.gen(function* () {
-      const s = yield* storyOf(at(4, 0))
+      const s = yield* storyOf(atPosition(CLIENTS_POSITION))
       s.send(Message.ClickedCarouselStep({ kind: 'Client', direction: 'Next' }))
         .expectExact(ScrollCarousel.make({ kind: 'Client', direction: 'Next' }))
         .resolve(ScrollCarousel, Component.noop)
@@ -1615,11 +1792,11 @@ describe('accessibility controls', () => {
 
   it.effect('Home inside a long panel scrolls to the top of its text', () =>
     Effect.gen(function* () {
-      const s = yield* storyOf(at(3, 1))
+      const s = yield* storyOf(at(ARTICLES_COLUMN, 1))
       s.send(Message.PressedScrollKey({ key: 'Home' }))
         .expectExact(ScrollActivePanel.make({ key: 'Home' }))
         .resolve(ScrollActivePanel, Component.noop)
-        .pipe(expectPosition(3, 1))
+        .pipe(expectPosition(ARTICLES_COLUMN, 1))
     }),
   )
 })

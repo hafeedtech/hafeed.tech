@@ -95,22 +95,16 @@ export const PUBLIC_SOCIAL_LINKS: ReadonlyArray<SocialLink> = Array.filter(
 
 // SECTIONS
 
-export type SectionId =
-  | 'home'
-  | 'roles'
-  | 'stack'
-  | 'publications'
-  | 'clients'
-  | 'contact'
+// One per column of the grid (src/grid.ts), and per entry of the footer. The
+// expertise section holds the roles, the technologies and the clients.
+export type SectionId = 'home' | 'expertise' | 'publications' | 'contact'
 
 export type Section = Readonly<{ id: SectionId; label: Localized }>
 
 export const SECTIONS: ReadonlyArray<Section> = [
   { id: 'home', label: { fr: 'Accueil', en: 'Home' } },
-  { id: 'roles', label: { fr: 'Accompagnement', en: 'What I do' } },
-  { id: 'stack', label: { fr: 'Technologies', en: 'Technologies' } },
+  { id: 'expertise', label: both('Expertise') },
   { id: 'publications', label: { fr: 'Articles', en: 'Writing' } },
-  { id: 'clients', label: { fr: 'Références', en: 'Clients' } },
   { id: 'contact', label: both('Contact') },
 ]
 

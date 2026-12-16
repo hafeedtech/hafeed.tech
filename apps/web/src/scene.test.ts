@@ -9,7 +9,13 @@ import { describe, it } from '@effect/vitest'
 
 import { articleBlocks, codeBlockId } from './articles'
 import { CenterCurrentSection, FocusOnMount, RunLogoCarousel } from './carousel'
-import { ARTICLES, SOCIAL_LINKS } from './content'
+import { ARTICLES, ROLES, SOCIAL_LINKS } from './content'
+import {
+  ARTICLES_COLUMN,
+  CLIENTS_POSITION,
+  CONTACT_POSITION,
+  TECHNOLOGIES_POSITION,
+} from './grid'
 import {
   App,
   CopyCode,
@@ -96,12 +102,142 @@ describe('view', () => {
     Effect.gen(function* () {
       const s = yield* sceneOf(initialModel)
       carouselsMounted(s)
-        .expect(role('link', { name: 'Références' }))
-        .toHaveAttribute('href', '/clients')
-        .expect(role('link', { name: 'Accompagnement' }))
+        .expect(role('link', { name: 'Expertise' }))
         .toHaveAttribute('href', '/expertise')
+        .expect(role('link', { name: 'Contact' }))
+        .toHaveAttribute('href', '/contact')
         .expect(role('link', { name: 'Accueil' }))
         .toHaveAttribute('aria-current', 'true')
+    }),
+  )
+
+  it.effect('the section navigation lists four sections', () =>
+    Effect.gen(function* () {
+      const s = yield* sceneOf(initialModel)
+      carouselsMounted(s)
+        .expect(Locator.className('section-nav-item'))
+        .toHaveCount(4)
+    }),
+  )
+
+  it.effect(
+    'the technologies and the clients are pages of the expertise section',
+    () =>
+      Effect.gen(function* () {
+        const current = Locator.and(
+          Locator.className('section-nav-item'),
+          Locator.attr('aria-current', 'true'),
+        )
+        const technologies = yield* sceneOf({
+          ...initialModel,
+          position: TECHNOLOGIES_POSITION,
+        })
+        carouselsMounted(technologies)
+          .expect(current)
+          .toHaveText('Expertise')
+          .expect(text('02 / 04'))
+          .toExist()
+          .expect(text('02 / Technologies'))
+          .toExist()
+          .expect(
+            role('heading', {
+              name: 'Des outils éprouvés, choisis pour durer.',
+              level: 1,
+            }),
+          )
+          .toExist()
+          .expect(
+            role('link', {
+              name: `Page ${ROLES.length + 2} sur ${ROLES.length + 3}`,
+            }),
+          )
+          .toHaveAttribute('aria-current', 'true')
+        const clients = yield* sceneOf({
+          ...initialModel,
+          position: CLIENTS_POSITION,
+        })
+        carouselsMounted(clients)
+          .expect(current)
+          .toHaveText('Expertise')
+          .expect(text('02 / Références'))
+          .toExist()
+          .expect(
+            role('link', {
+              name: `Page ${ROLES.length + 3} sur ${ROLES.length + 3}`,
+            }),
+          )
+          .toHaveAttribute('aria-current', 'true')
+      }),
+  )
+
+  it.effect(
+    'the expertise overview leads to the technologies and the clients',
+    () =>
+      Effect.gen(function* () {
+        const s = yield* sceneOf({
+          ...initialModel,
+          position: { column: 1, row: 0 },
+        })
+        const linkTo = (path: string) =>
+          Locator.inside(
+            section('Expertise'),
+            Locator.and(Locator.tag('a'), Locator.attr('href', path)),
+          )
+        carouselsMounted(s)
+          .expect(text('02 / Expertise'))
+          .toExist()
+          .expect(linkTo('/expertise/leadership'))
+          .toExist()
+          .expect(linkTo('/technologies'))
+          .toHaveText(/Technologies/)
+          .expect(linkTo('/clients'))
+          .toHaveText(/Références/)
+      }),
+  )
+
+  // Four sections and four roles: "02 / 04" on a role would read as the
+  // counter of the bottom bar, which counts sections.
+  it.effect('a role opens with the number of its section, then its rank', () =>
+    Effect.gen(function* () {
+      const s = yield* sceneOf({
+        ...initialModel,
+        position: { column: 1, row: 2 },
+      })
+      carouselsMounted(s)
+        .expect(text('02 / Accompagnement — 2 sur 4'))
+        .toExist()
+        .expect(text('02 / Accompagnement — 1 sur 4'))
+        .toExist()
+        // Only the counter of the bottom bar.
+        .expect(text('02 / 04'))
+        .toHaveCount(1)
+        .click(role('button', { name: /Switch to English/ }))
+        .resolve(SaveLanguage, Component.noop)
+        .expect(text('02 / What I do — 2 of 4'))
+        .toExist()
+    }),
+  )
+
+  it.effect('the sections that follow the expertise are renumbered', () =>
+    Effect.gen(function* () {
+      const writing = yield* sceneOf({
+        ...initialModel,
+        position: { column: ARTICLES_COLUMN, row: 0 },
+      })
+      carouselsMounted(writing)
+        .expect(text('03 / Articles'))
+        .toExist()
+        .expect(text('03 / 04'))
+        .toExist()
+      const contact = yield* sceneOf({
+        ...initialModel,
+        position: CONTACT_POSITION,
+      })
+      carouselsMounted(contact)
+        .expect(text('04 / Contact'))
+        .toExist()
+        .expect(text('04 / 04'))
+        .toExist()
     }),
   )
 
@@ -120,7 +256,7 @@ describe('view', () => {
     Effect.gen(function* () {
       const s = yield* sceneOf({
         ...initialModel,
-        position: { column: 2, row: 0 },
+        position: TECHNOLOGIES_POSITION,
       })
       carouselsMounted(s)
         .click(role('button', { name: 'React' }))
@@ -136,7 +272,7 @@ describe('view', () => {
     Effect.gen(function* () {
       const s = yield* sceneOf({
         ...initialModel,
-        position: { column: 4, row: 0 },
+        position: CLIENTS_POSITION,
       })
       const close = role('button', { name: 'Fermer la description' })
       carouselsMounted(s)
@@ -158,7 +294,7 @@ describe('view', () => {
     Effect.gen(function* () {
       const s = yield* sceneOf({
         ...initialModel,
-        position: { column: 2, row: 0 },
+        position: TECHNOLOGIES_POSITION,
       })
       carouselsMounted(s)
         .click(role('button', { name: 'React' }))
@@ -198,9 +334,9 @@ describe('view', () => {
         position: { column: 1, row: 2 },
       })
       carouselsMounted(s)
-        .expect(text('02 / 06'))
+        .expect(text('02 / 04'))
         .toExist()
-        .expect(role('link', { name: 'Page 3 sur 5' }))
+        .expect(role('link', { name: 'Page 3 sur 7' }))
         .toHaveAttribute('aria-current', 'true')
     }),
   )
@@ -213,7 +349,7 @@ describe('view', () => {
         .toExist()
         .expect(withClass(section('Accueil'), 'is-flipped'))
         .toBeAbsent()
-        .expect(withClass(section('Accompagnement'), 'is-flipped'))
+        .expect(withClass(section('Expertise'), 'is-flipped'))
         .toExist()
         .expect(section('Direction technique'))
         .toExist()
@@ -226,7 +362,7 @@ describe('view', () => {
     Effect.gen(function* () {
       const s = yield* sceneOf({
         ...initialModel,
-        position: { column: 5, row: 0 },
+        position: CONTACT_POSITION,
       })
       carouselsMounted(s)
       // Every profile is filled in, so each link claims it with rel="me".
@@ -243,7 +379,7 @@ describe('view', () => {
     Effect.gen(function* () {
       const s = yield* sceneOf({
         ...initialModel,
-        position: { column: 5, row: 0 },
+        position: CONTACT_POSITION,
       })
       carouselsMounted(s)
       // Not a profile of the author: no rel="me".
@@ -261,7 +397,7 @@ describe('view', () => {
       const s = yield* sceneOf({
         ...initialModel,
         language: 'en',
-        position: { column: 5, row: 0 },
+        position: CONTACT_POSITION,
       })
       carouselsMounted(s)
       s.expect(
@@ -274,7 +410,7 @@ describe('view', () => {
     Effect.gen(function* () {
       const s = yield* sceneOf({
         ...initialModel,
-        position: { column: 3, row: 0 },
+        position: { column: ARTICLES_COLUMN, row: 0 },
       })
       carouselsMounted(s)
       ARTICLES.forEach(article => {
@@ -295,7 +431,7 @@ describe('view', () => {
       Effect.gen(function* () {
         const s = yield* sceneOf({
           ...initialModel,
-          position: { column: 3, row: articleRow(GENERATIVE_AI) },
+          position: { column: ARTICLES_COLUMN, row: articleRow(GENERATIVE_AI) },
         })
         articleMounted(s)
           .expect(
@@ -317,7 +453,7 @@ describe('view', () => {
       Effect.gen(function* () {
         const s = yield* sceneOf({
           ...initialModel,
-          position: { column: 3, row: articleRow(GENERATIVE_AI) },
+          position: { column: ARTICLES_COLUMN, row: articleRow(GENERATIVE_AI) },
         })
         const article = section(
           'L’IA générative en entreprise, sans le battage',
@@ -341,7 +477,7 @@ describe('view', () => {
     Effect.gen(function* () {
       const s = yield* sceneOf({
         ...initialModel,
-        position: { column: 3, row: articleRow(GENERATIVE_AI) },
+        position: { column: ARTICLES_COLUMN, row: articleRow(GENERATIVE_AI) },
       })
       articleMounted(s)
         .expect(text('03 / 03', { exact: false }))
@@ -362,10 +498,10 @@ describe('view', () => {
     Effect.gen(function* () {
       const s = yield* sceneOf({
         ...initialModel,
-        position: { column: 4, row: 0 },
+        position: CLIENTS_POSITION,
       })
       carouselsMounted(s)
-        .expect(text('05 / 06'))
+        .expect(text('02 / 04'))
         .toExist()
         .expect(role('progressbar', { hidden: true }))
         .toBeAbsent()
@@ -378,7 +514,7 @@ describe('view', () => {
       Effect.gen(function* () {
         const s = yield* sceneOf({
           ...initialModel,
-          position: { column: 3, row: 0 },
+          position: { column: ARTICLES_COLUMN, row: 0 },
         })
         carouselsMounted(s).expect(Locator.className('page-index')).toBeAbsent()
       }),
@@ -390,7 +526,7 @@ describe('view', () => {
       Effect.gen(function* () {
         const s = yield* sceneOf({
           ...initialModel,
-          position: { column: 3, row: 1 },
+          position: { column: ARTICLES_COLUMN, row: 1 },
         })
         articleMounted(s)
           .expect(
@@ -428,7 +564,7 @@ describe('view', () => {
     Effect.gen(function* () {
       const s = yield* sceneOf({
         ...initialModel,
-        position: { column: 4, row: 0 },
+        position: CLIENTS_POSITION,
       })
       carouselsMounted(s)
         .expect(role('heading', { name: 'Ils me font confiance.', level: 1 }))
@@ -442,7 +578,7 @@ describe('view', () => {
       Effect.gen(function* () {
         const s = yield* sceneOf({
           ...initialModel,
-          position: { column: 4, row: 0 },
+          position: CLIENTS_POSITION,
         })
         carouselsMounted(s)
           .expect(role('button', { name: 'Pause' }))
@@ -493,7 +629,7 @@ describe('view', () => {
     Effect.gen(function* () {
       const s = yield* sceneOf({
         ...initialModel,
-        position: { column: 5, row: 0 },
+        position: CONTACT_POSITION,
       })
       carouselsMounted(s)
         .expect(text('« Qui regarde au fond de Paris a le vertige. »'))
@@ -507,7 +643,7 @@ describe('view', () => {
     Effect.gen(function* () {
       const s = yield* sceneOf({
         ...initialModel,
-        position: { column: 5, row: 0 },
+        position: CONTACT_POSITION,
       })
       carouselsMounted(s)
         .expect(text('Confidentialité'))
@@ -533,7 +669,7 @@ describe('view', () => {
     Effect.gen(function* () {
       const s = yield* sceneOf({
         ...initialModel,
-        position: { column: 5, row: 0 },
+        position: CONTACT_POSITION,
       })
       carouselsMounted(s)
         .click(
@@ -554,7 +690,7 @@ describe('view', () => {
     Effect.gen(function* () {
       const s = yield* sceneOf({
         ...initialModel,
-        position: { column: 5, row: 0 },
+        position: CONTACT_POSITION,
         audienceMeasurement: 'Unsaved',
       })
       carouselsMounted(s)
@@ -576,7 +712,7 @@ describe('view', () => {
       const s = yield* sceneOf({
         ...initialModel,
         language: 'en',
-        position: { column: 5, row: 0 },
+        position: CONTACT_POSITION,
       })
       carouselsMounted(s)
         .expect(text('Privacy'))
@@ -604,7 +740,7 @@ describe('view', () => {
       Effect.gen(function* () {
         const s = yield* sceneOf({
           ...initialModel,
-          position: { column: 2, row: 0 },
+          position: TECHNOLOGIES_POSITION,
         })
         const officialSite = Locator.and(
           Locator.tag('a'),
@@ -651,7 +787,10 @@ describe('view', () => {
 describe('diagrams', () => {
   const dddArticle: Model = {
     ...initialModel,
-    position: { column: 3, row: articleRow(DOMAIN_DRIVEN_DESIGN) },
+    position: {
+      column: ARTICLES_COLUMN,
+      row: articleRow(DOMAIN_DRIVEN_DESIGN),
+    },
   }
   const diagrams = Locator.className('diagram')
   const timeline = Locator.and(
@@ -723,7 +862,7 @@ describe('diagrams', () => {
 describe('formulas', () => {
   const riemannArticle: Model = {
     ...initialModel,
-    position: { column: 3, row: articleRow(RIEMANN_HYPOTHESIS) },
+    position: { column: ARTICLES_COLUMN, row: articleRow(RIEMANN_HYPOTHESIS) },
   }
   // A formula is found by its name: what a screen reader says of it.
   const formula = (name: string) =>
@@ -872,7 +1011,7 @@ describe('formulas', () => {
 describe('plots', () => {
   const riemannArticle: Model = {
     ...initialModel,
-    position: { column: 3, row: articleRow(RIEMANN_HYPOTHESIS) },
+    position: { column: ARTICLES_COLUMN, row: articleRow(RIEMANN_HYPOTHESIS) },
   }
   const plots = Locator.className('plot')
   const plotCalled = (caption: string) =>
@@ -976,7 +1115,10 @@ describe('plots', () => {
 describe('code blocks', () => {
   const dddArticle: Model = {
     ...initialModel,
-    position: { column: 3, row: articleRow(DOMAIN_DRIVEN_DESIGN) },
+    position: {
+      column: ARTICLES_COLUMN,
+      row: articleRow(DOMAIN_DRIVEN_DESIGN),
+    },
   }
   // The code block of the withdrawal command.
   const id = codeBlockId(
