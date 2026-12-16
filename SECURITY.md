@@ -15,11 +15,15 @@ repository), how to reproduce it, and what someone could do with it.
 - The site hafeed.tech as it is served.
 
 The site is static: a Cloudflare Worker with no server code serves the files
-built from this repository. It has no account, no form and no database.
+built from this repository. It has no account, no form and no database. Its
+audience measurement goes to an Umami instance that I run, apart from the
+site: a flaw in the way that instance is set up is in scope too.
 
 Not in scope:
 
-- the services the site relies on: Cloudflare (hosting), Umami (audience measurement), Google Fonts and Wikimedia Commons (photos). Report a flaw in one of them to
-  its owner;
+- the services the site relies on: Cloudflare (hosting), Google Fonts,
+  Wikimedia Commons (photos) and, for the audience measurement, Umami (the
+  software) with Fly.io and Neon (which host my instance of it). Report a flaw
+  in one of them to its owner;
 - anything that degrades the site for its visitors: denial of service, or
   automated scans at a high rate.

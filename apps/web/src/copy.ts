@@ -173,8 +173,8 @@ export const PRIVACY = {
   },
   audienceTitle: { fr: 'Mesure d’audience', en: 'Audience measurement' },
   audienceText: {
-    fr: 'Pour savoir quelles pages sont lues et d’où viennent les visites (le QR code d’une carte de visite, par exemple), ce site utilise Umami, un logiciel libre que j’héberge moi-même. À chaque page vue, il reçoit l’adresse et le titre de la page, la page d’où vous venez, la taille de votre écran et la langue de votre navigateur. Il en déduit votre navigateur, votre système, le type d’appareil et une localisation approximative (pays, région, ville).',
-    en: 'To know which pages are read and where visits come from (the QR code of a business card, for instance), this site uses Umami, free software that I host myself. With each page view it receives the address and the title of the page, the page you came from, the size of your screen and the language of your browser. From these it works out your browser, your system, the kind of device and an approximate location (country, region, city).',
+    fr: 'Pour savoir quelles pages sont lues et d’où viennent les visites (le QR code d’une carte de visite, par exemple), ce site utilise Umami, un logiciel libre que j’administre moi-même. À chaque page vue, il reçoit l’adresse et le titre de la page, la page d’où vous venez, la taille de votre écran et la langue de votre navigateur. Il en déduit votre navigateur, votre système, le type d’appareil et une localisation approximative (pays, région, ville).',
+    en: 'To know which pages are read and where visits come from (the QR code of a business card, for instance), this site uses Umami, free software that I run myself. With each page view it receives the address and the title of the page, the page you came from, the size of your screen and the language of your browser. From these it works out your browser, your system, the kind of device and an approximate location (country, region, city).',
   },
   addressTitle: { fr: 'Adresse IP', en: 'IP address' },
   addressText: {
