@@ -1,0 +1,23 @@
+# moon workspace: https://moonrepo.dev/docs/config/workspace
+#
+# No toolchain is configured (there is no .moon/toolchains.yml), on purpose:
+# moon downloads each toolchain plugin from GitHub when it starts, and the
+# Cloudflare build must not depend on that. Tasks run with the Node and pnpm
+# already on the PATH, and call their binaries by path (node_modules/.bin).
+
+# A project is a folder of apps/ or packages/ ; its id is the folder name.
+projects:
+  - 'apps/*'
+  - 'packages/*'
+
+defaultProject: 'web'
+
+vcs:
+  client: 'git'
+  provider: 'github'
+  defaultBranch: 'main'
+
+# No version check and no usage data sent: a build makes no request of its own.
+telemetry: false
+
+versionConstraint: '>=2.6.0 <3.0.0'

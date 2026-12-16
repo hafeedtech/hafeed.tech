@@ -1,11 +1,13 @@
 // Cloudflare Worker serving the static build (no server code, hence no `main`).
-// Build with `pnpm build`, then deploy with `npx wrangler deploy`.
+// Build with `pnpm build`, then deploy with `npx wrangler deploy`, both from
+// the root of the repository: this file stays here, next to the root
+// package.json, because that is where Cloudflare runs them.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "hafeed-tech",
   "compatibility_date": "2026-12-07",
   "assets": {
-    "directory": "./dist/client",
+    "directory": "./apps/web/dist/client",
     // Unknown URLs get dist/client/404.html with a 404 status.
     "not_found_handling": "404-page",
     // /writing is served from writing/index.html, as on the other hosts.

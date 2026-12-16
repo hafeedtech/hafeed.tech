@@ -165,6 +165,21 @@ settings:
 importers:
 
   .:
+    devDependencies:
+      '@moonrepo/cli':
+        specifier: 2.6.10
+        version: 2.6.10
+      lefthook:
+        specifier: ^2.2.2
+        version: 2.2.2
+      oxfmt:
+        specifier: ^0.66.0
+        version: 0.66.0
+      wrangler:
+        specifier: ^4.171.0
+        version: 4.171.0(@types/node@26.4.0)(vitest@5.1.0(@types/node@26.4.0)(happy-dom@20.14.6)(vite@8.3.8(@types/node@26.4.0)(esbuild@0.28.2)(jiti@2.7.0)))
+
+  apps/web:
     dependencies:
       effect:
         specifier: 4.2.0
@@ -191,12 +206,6 @@ importers:
       happy-dom:
         specifier: ^20.14.5
         version: 20.14.6
-      lefthook:
-        specifier: ^2.2.2
-        version: 2.2.2
-      oxfmt:
-        specifier: ^0.66.0
-        version: 0.66.0
       oxlint:
         specifier: 1.85.0
         version: 1.85.0(oxlint-tsgolint@7.0.2003)
@@ -215,9 +224,6 @@ importers:
       vitest:
         specifier: ^5.0.2
         version: 5.1.0(@types/node@26.4.0)(happy-dom@20.14.6)(vite@8.3.8(@types/node@26.4.0)(esbuild@0.28.2)(jiti@2.7.0))
-      wrangler:
-        specifier: ^4.171.0
-        version: 4.171.0(@types/node@26.4.0)(vitest@5.1.0(@types/node@26.4.0)(happy-dom@20.14.6)(vite@8.3.8(@types/node@26.4.0)(esbuild@0.28.2)(jiti@2.7.0)))
 
 packages:
 
@@ -692,6 +698,49 @@ packages:
 
   '@jridgewell/trace-mapping@0.3.9':
     resolution: {integrity: sha512-3Belt6tdc8bPgAtbcmdtNJlirVoTmEb5e2gC94PnkwEW9jI6CAHUeoG85tjWP5WquqfavoMtMwiG4P926ZKKuQ==}
+
+  '@moonrepo/cli@2.6.10':
+    resolution: {integrity: sha512-KOZQM/5oqb9Uu6URdQvcqdwlpJEnebouuLlGFDgJoQe+mLSsBXu69X6Ps9KLBZA9AVm8WtHH7H9l3s1ekWLB+Q==}
+    hasBin: true
+
+  '@moonrepo/core-linux-arm64-gnu@2.6.10':
+    resolution: {integrity: sha512-ZB6z+XJYD9+Jl1FCvcXGUBleJuPEUyKtlWndNuF5k5QJo4E7ViRvc0kVqlGLdC6Ovm9aVmuh8dOMYx43HNNmlg==}
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
+  '@moonrepo/core-linux-arm64-musl@2.6.10':
+    resolution: {integrity: sha512-gSx+LfBF8sXRUWrHIuouCfSuNoLGzbWDyj7vKn9PVFTZN6sA+4E4E8JMzkLvI7+tZdWrxZZg41JzPrgsUuGvtg==}
+    cpu: [arm64]
+    os: [linux]
+    libc: [musl]
+
+  '@moonrepo/core-linux-x64-gnu@2.6.10':
+    resolution: {integrity: sha512-Ljf9JBCsIg/YaS/jVlVhlPzkEL1pFngvfF2dER1K3S1d5xmmqE8UucdSkcDashjtWfKXzUUlHWGu5L+CUaqrqw==}
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  '@moonrepo/core-linux-x64-musl@2.6.10':
+    resolution: {integrity: sha512-h4I0/AMR7brF5y/UhUZ7adzzAW9qs7hux+U8S5LsUZQTvMEYO77oJgMPkIUUNLdCqxViI0/73svz9Kn54hOo4g==}
+    cpu: [x64]
+    os: [linux]
+    libc: [musl]
+
+  '@moonrepo/core-macos-arm64@2.6.10':
+    resolution: {integrity: sha512-nZVC6vrfh4DzEtTn2Leczo3V0ZwMaDY6TBYuID8INm2Sr83+vxgfrgOMOIVJetw9NtLMZsJq4n+jdRLNub0IVA==}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@moonrepo/core-macos-x64@2.6.10':
+    resolution: {integrity: sha512-9qz1lEU6HF9dPd7HC0t70NgynjDQ+0cLH6SFug/P44CwvAuzjOVjMD61dIGH/ZtOIwH4rQDvfqD5MLveiderxg==}
+    cpu: [x64]
+    os: [darwin]
+
+  '@moonrepo/core-windows-x64-msvc@2.6.10':
+    resolution: {integrity: sha512-OoiCFWHJb9jycjZBO3TQG/b2AhW1fZyAFMmIUAfZYfFwx7wdTPV3t/U0b55uOwdjy8QMCmuaM/wS+ahh+Eqp6A==}
+    cpu: [x64]
+    os: [win32]
 
   '@napi-rs/wasm-runtime@1.2.6':
     resolution: {integrity: sha512-mRyDmEw9/fCDXCGfL1sbgIw/GUK0PVxRW4YwgPN61F3LQ+fSyoBFarJVzgGyhF6kRzEQZ0FejDqm4WLXSeqQmw==}
@@ -2363,6 +2412,39 @@ snapshots:
     dependencies:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
+
+  '@moonrepo/cli@2.6.10':
+    dependencies:
+      detect-libc: 2.1.2
+    optionalDependencies:
+      '@moonrepo/core-linux-arm64-gnu': 2.6.10
+      '@moonrepo/core-linux-arm64-musl': 2.6.10
+      '@moonrepo/core-linux-x64-gnu': 2.6.10
+      '@moonrepo/core-linux-x64-musl': 2.6.10
+      '@moonrepo/core-macos-arm64': 2.6.10
+      '@moonrepo/core-macos-x64': 2.6.10
+      '@moonrepo/core-windows-x64-msvc': 2.6.10
+
+  '@moonrepo/core-linux-arm64-gnu@2.6.10':
+    optional: true
+
+  '@moonrepo/core-linux-arm64-musl@2.6.10':
+    optional: true
+
+  '@moonrepo/core-linux-x64-gnu@2.6.10':
+    optional: true
+
+  '@moonrepo/core-linux-x64-musl@2.6.10':
+    optional: true
+
+  '@moonrepo/core-macos-arm64@2.6.10':
+    optional: true
+
+  '@moonrepo/core-macos-x64@2.6.10':
+    optional: true
+
+  '@moonrepo/core-windows-x64-msvc@2.6.10':
+    optional: true
 
   '@napi-rs/wasm-runtime@1.2.6(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2)':
     dependencies:

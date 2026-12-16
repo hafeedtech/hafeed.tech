@@ -5,6 +5,10 @@ node_modules/
 dist/
 build/
 
+# moon
+.moon/cache
+.moon/docker
+
 # Environment variables
 .env
 .env.*

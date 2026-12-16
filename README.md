@@ -1,7 +1,18 @@
 # hafeed.tech
 
 A statically generated [Effect UI](https://effect.website) application
-(`effect/ui`, shipped in `effect`).
+(`effect/ui`, shipped in `effect`), in a [moon](https://moonrepo.dev) monorepo.
+
+```text
+apps/web/        the site (moon project `web`)
+packages/        shared packages, when there are some
+.moon/           moon workspace
+wrangler.jsonc   Cloudflare Worker serving apps/web/dist/client
+```
+
+Tasks live in each project's `moon.yml`. The scripts of the root
+`package.json` are shortcuts: `pnpm build` runs `moon run web:build`. moon
+skips a task whose inputs have not changed.
 
 ## Getting Started
 
@@ -21,11 +32,14 @@ pnpm preview
 ```
 
 `vite build` builds the client bundle, then the server entry, and
-prerenders every path `src/entry.server.ts` lists, all from that one command
+prerenders every path `apps/web/src/entry.server.ts` lists, all from that one command
 (`effect/ui/html/HtmlServerVite`). The server build isn't kept: the site is
-static. `scripts/build-static-files.mjs` then moves each page to
+static. `apps/web/scripts/build-static-files.mjs` then moves each page to
 `<path>/index.html` and writes the Markdown versions, `llms.txt`,
-`sitemap.xml` and `robots.txt`. Publish `dist/client/` on any static host.
+`sitemap.xml` and `robots.txt`. Publish `apps/web/dist/client/` on any static
+host.
+
+The other tasks: `pnpm test`, `pnpm typecheck`, `pnpm lint`, `pnpm format`.
 
 ## Deployments and hydration
 
@@ -47,7 +61,8 @@ the rest fresh.
 ## Learn More
 
 - [Effect Documentation](https://effect.website)
-- Effect UI guides: `node_modules/effect/ai-docs/src/90_ui/`
+- Effect UI guides: `apps/web/node_modules/effect/ai-docs/src/90_ui/`
+- [moon documentation](https://moonrepo.dev/docs)
 
 ## License
 
@@ -61,10 +76,10 @@ license, with its source code offered to its users.
 
 The license covers the code, not what the site says or shows:
 
-- the articles (`src/articles/`) and the texts of the site (`src/content.ts`)
-  are their author's writing: all rights reserved;
+- the articles (`apps/web/src/articles/`) and the texts of the site
+  (`apps/web/src/content.ts`) are their author's writing: all rights reserved;
 - the name and the brand hafeed.tech are not licensed;
-- the logos in `public/logos/` belong to their owners, and are shown here only
-  to name them;
+- the logos in `apps/web/public/logos/` belong to their owners, and are shown
+  here only to name them;
 - the photos come from Wikimedia Commons, each under its own license, credited
   on the site.

@@ -22,7 +22,8 @@
     "node_modules",
     "dist",
     "repos",
-    "src/articles/*.md",
+    "apps/web/src/articles/*.md",
+    ".moon/cache",
     "*.tsbuildinfo",
     "pnpm-lock.yaml"
   ]

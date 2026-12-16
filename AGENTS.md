@@ -1,8 +1,21 @@
 # Agent Development Notes
 
-This is an Effect UI app (`effect/ui`, shipped in `effect@4.2.0`). Before writing any code, read the guides in [`node_modules/effect/ai-docs/src/90_ui/`](./node_modules/effect/ai-docs/src/90_ui/) (start with `index.md`), and look up the APIs in their source under [`node_modules/effect/src/ui/`](./node_modules/effect/src/ui/): each module's comments document its contract, gotchas and examples.
+This repository is a [moon](https://moonrepo.dev) monorepo (see [Monorepo](#monorepo)). Its one project, `web` (`apps/web`), is an Effect UI app (`effect/ui`, shipped in `effect@4.2.0`). Before writing any code, read the guides in [`apps/web/node_modules/effect/ai-docs/src/90_ui/`](./apps/web/node_modules/effect/ai-docs/src/90_ui/) (start with `index.md`), and look up the APIs in their source under [`apps/web/node_modules/effect/src/ui/`](./apps/web/node_modules/effect/src/ui/): each module's comments document its contract, gotchas and examples.
 
 In development, `DevToolsVite.plugin()` (`@effect/ui-devtools`) adds an inspector overlay to the page and an MCP server at `http://127.0.0.1:4774/mcp` (see `.mcp.json`), during `vite dev` only.
+
+## Monorepo
+
+- A moon workspace (`.moon/workspace.yml`; `@moonrepo/cli`, pinned in the root `package.json`) on top of a pnpm workspace (`pnpm-workspace.yaml`). A project is a folder of `apps/` or `packages/` that has a `package.json` and a `moon.yml`; its id is the name of the folder. Today there is one, `web` (`apps/web`): the site.
+- The root keeps what belongs to the whole repository: the moon and pnpm workspaces, the git hooks (`lefthook.yml`, `.lefthook/`, `committed.toml`), the formatter (`.oxfmtrc.json`), the dev container, and `wrangler.jsonc` (see « Déploiement » below: Cloudflare builds and deploys from the root).
+- Tasks are written in the `moon.yml` of their project, not as `package.json` scripts. The root scripts are shortcuts: `pnpm dev`, `pnpm build`, `pnpm preview`, `pnpm typecheck`, `pnpm test` and `pnpm lint` run `moon run web:<task>`. `pnpm format` runs oxfmt on the whole repository.
+- moon does not rerun a task whose inputs have not changed (cache in `.moon/cache`, not committed); `moon run web:build --force` reruns it. A task that reads a new file needs that file in its `inputs`, or a change to it will not rerun the task.
+- No moon toolchain is configured (no `.moon/toolchains.yml`), on purpose: moon downloads each toolchain plugin from GitHub when it starts, and the Cloudflare build must not depend on that. Without any, the build makes no request of its own (checked with the network cut). What follows from it:
+  - a task calls its binaries by path (`node_modules/.bin/vite`), since nothing puts them on the `PATH`. Not through `pnpm exec`: on a machine with proto, moon puts proto's shims first on the `PATH`, and its pnpm shim refuses to run until proto has installed the version of `packageManager` itself;
+  - moon does not install the dependencies: run `pnpm install` yourself after a pull;
+  - moon does not read the `package.json` files: a project that uses another one declares it twice, as a `workspace:*` dependency and in `dependsOn` (`moon.yml`).
+- To add a project: its folder under `apps/` or `packages/`, a `package.json` (with the `license` field of the others), a `moon.yml`, then `pnpm install`. In the dev container, a project also needs its own `node_modules` volume (`.devcontainer/devcontainer.json`).
+- License: the code is under `AGPL-3.0-only` (`LICENSE`). The articles, the texts of the site, the brand and the logos are not (see the README): do not copy them into another project, and do not add code whose license the AGPL does not accept.
 
 ## Commits
 
@@ -25,6 +38,7 @@ In development, `DevToolsVite.plugin()` (`@effect/ui-devtools`) adds an inspecto
 
 ## Project Notes
 
+- Sauf mention contraire, les chemins de ces notes partent de `apps/web/` (le projet moon `web`) : `src/content.ts` est `apps/web/src/content.ts`. Sont à la racine du dépôt : `wrangler.jsonc`, `.oxfmtrc.json`, `pnpm-workspace.yaml`, `.moon/` et les hooks.
 - Portfolio hafeed.tech : panneaux plein écran dans une grille 2D (colonnes = sections, lignes = sous-panneaux).
 - Tout le texte (FR/EN) vit dans `src/content.ts`. La forme de la grille est dans `src/grid.ts` (`COLUMN_SIZES` doit suivre `SECTIONS`).
 - Le prerender rend l'app sous Node, sans `document` ni `window`. Tout ce qui y touche vit là où le serveur ne passe pas : les Mounts (`ListenForPageInput` dans `src/pageInput.ts`, les carrousels et le focus dans `src/carousel.ts`), les corps des Commands (`src/main.ts`) et les `HtmlSubscription` (Escape, thème du système). Plus besoin de thunks (`() => document`).
@@ -38,7 +52,7 @@ In development, `DevToolsVite.plugin()` (`@effect/ui-devtools`) adds an inspecto
 - Encodage : les `.md` et `.txt` générés sont en UTF-8 et doivent être servis avec `charset=utf-8`, sinon le navigateur affiche `â€™`/`Ã©`. C'est assuré par `public/_headers` (Cloudflare, Netlify), `vercel.json` (Vercel) et le plugin `previewLikeHost` de `vite.config.ts` en local ; pour un autre hébergeur, configurer cet en-tête.
 - Corps des articles, deux règles :
   - Les versions FR et EN gardent la même structure : mêmes blocs dans le même ordre, et mêmes balises en ligne (gras, italique, code, lien) dans chaque bloc. La page est rendue en français puis suit la langue du visiteur à l'hydratation ; si les structures diffèrent, l'hydratation échoue (`src/app.test.ts`). Le test « the French and English bodies of an article have the same shape » (`src/story.test.ts`) désigne l'article fautif. Une glose présente dans une seule langue s'écrit donc sans italique.
-  - `src/articles/*.md` est exclu du formateur (`.oxfmtrc.json`) : oxfmt réécrit `*italique*` en `_italique_`, que le parseur ne lit pas, et remet en forme le code des blocs, qui doit rester celui qui a été vérifié.
+  - `src/articles/*.md` est exclu du formateur (`.oxfmtrc.json`, à la racine, où il s'écrit `apps/web/src/articles/*.md`) : oxfmt réécrit `*italique*` en `_italique_`, que le parseur ne lit pas, et remet en forme le code des blocs, qui doit rester celui qui a été vérifié.
 - Blocs de code des articles : un bloc s'ouvre par ` ```langage title="chemin/du/fichier.ts" ` (titre facultatif, sinon le nom du langage est affiché ; `text` pour une sortie de terminal). Le code est repris tel quel, sans coloration : le site est monochrome.
   - **Vue :** `codeBlockView` (`src/view.ts`), styles `.code-*` (`src/styles.css`). Les numéros de ligne sont des compteurs CSS (`.code-line::before`) : ils ne sont ni sélectionnés ni copiés, et restent visibles quand le code défile. Les lignes ne sont jamais repliées ; un bloc trop large défile horizontalement. Pas de ligatures (`=>` reste `=>`).
   - **Copie :** le bouton envoie `ClickedCopyCode`, la Command `CopyCode` écrit dans le presse-papiers, puis `maybeCopyFeedback` (`src/main.ts`) affiche « Copié » ou « Échec » pendant 2 s (`WaitForCopyFeedback`), annoncé par la région `role="status"`. Un bloc est identifié par l'article et son rang (`codeBlockId`, `src/articles.ts`).
@@ -122,10 +136,11 @@ In development, `DevToolsVite.plugin()` (`@effect/ui-devtools`) adds an inspecto
   - Elle décrit ce que fait `src/analytics.ts` et ce qu'Umami annonce pour un compte de la région UE au plan gratuit (statistiques conservées six mois). Changer de plan, de région, d'outil ou de service tiers (polices, photos, hébergeur) oblige à la relire, et à changer sa date.
   - Le bouton refuse la mesure sur l'appareil : `SaveAudienceMeasurement` écrit `umami.disabled` dans le stockage du navigateur (`ANALYTICS_OPT_OUT_KEY`), ce qui suffit pour que le script n'envoie plus rien. C'est la seule chose que la mesure écrit dans le navigateur.
   - Le Model ne dit « refusée » qu'une fois l'écriture réussie (`audienceMeasurement`) : si le navigateur ne peut rien enregistrer, la notice le dit et la mesure continue. `ListenForPageInput` relit ce refus à chaque visite.
-- Déploiement : Cloudflare (plan gratuit), en Worker sans code serveur qui sert les fichiers statiques de `dist/client/` ; la configuration est dans `wrangler.jsonc`.
+- Déploiement : Cloudflare (plan gratuit), en Worker sans code serveur qui sert les fichiers statiques de `apps/web/dist/client/` ; la configuration est dans `wrangler.jsonc`, à la racine du dépôt.
   - Le dépôt GitHub est relié au Worker (Workers Builds) : chaque push sur `main` lance `pnpm build` puis `npx wrangler deploy`, et chaque autre branche reçoit une URL de preview. Aucun secret Cloudflare dans le dépôt ni en local.
-  - Versions fixées pour que le build Cloudflare soit celui du poste local : pnpm par `packageManager` (`package.json`, sinon Cloudflare prend pnpm 9, qui refuse un `pnpm-workspace.yaml` sans `packages`), wrangler en devDependency (`npx` prend celui de `node_modules`). Les scripts d'installation d'`esbuild` et `workerd` (dépendances de wrangler) sont autorisés dans `allowBuilds` (`pnpm-workspace.yaml`) : un script non listé fait échouer `pnpm install`.
-  - Vérifier la config sans publier : `pnpm build && pnpm wrangler deploy --dry-run`. Ne pas ajouter de script `deploy` : `pnpm deploy` est une commande de pnpm et ne lancerait pas le script.
+  - Cloudflare lance ces deux commandes à la racine du dépôt (son réglage « Root directory » est `/`). C'est pourquoi le `package.json` de la racine garde un script `build` (`moon run web:build`), wrangler dans ses devDependencies, et `wrangler.jsonc` à côté de lui, avec `assets.directory` qui pointe dans `apps/web`. Déplacer l'un des trois oblige à changer ce réglage dans le dashboard, et le nom du Worker (`name`) doit rester celui du dashboard.
+  - Versions fixées pour que le build Cloudflare soit celui du poste local : pnpm par `packageManager` (`package.json` de la racine, sinon Cloudflare prend pnpm 9), moon et wrangler en devDependencies de la racine (`npx` prend celui de `node_modules`). Node n'est pas fixé : Cloudflare prend sa version par défaut (24 aujourd'hui). Les scripts d'installation d'`esbuild` et `workerd` (dépendances de wrangler) sont autorisés dans `allowBuilds` (`pnpm-workspace.yaml`) : un script non listé fait échouer `pnpm install`.
+  - Vérifier la config sans publier, à la racine : `pnpm build && pnpm wrangler deploy --dry-run`. Ne pas ajouter de script `deploy` : `pnpm deploy` est une commande de pnpm et ne lancerait pas le script.
   - `not_found_handling: "404-page"` sert `404.html` avec un statut 404 ; `html_handling: "auto-trailing-slash"` sert `/<route>` depuis `<route>/index.html`. `public/_headers` est lu par Cloudflare (encodage des `.md` et `.txt`).
   - Le domaine `hafeed.tech` est un Custom Domain du Worker (`routes`) : DNS et certificat sont gérés par Cloudflare. `www` est redirigé vers le domaine nu par une règle de redirection du dashboard.
-  - Le site reste statique : `pnpm build`, puis publier `dist/client/`, marche aussi sur n'importe quel autre hébergeur statique.
+  - Le site reste statique : `pnpm build`, puis publier `apps/web/dist/client/`, marche aussi sur n'importe quel autre hébergeur statique.

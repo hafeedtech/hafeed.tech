@@ -1,0 +1,66 @@
+# The site hafeed.tech: https://moonrepo.dev/docs/config/project
+language: 'typescript'
+layer: 'application'
+stack: 'frontend'
+
+project:
+  title: 'hafeed.tech'
+  description: 'The portfolio, a statically generated Effect UI application.'
+
+fileGroups:
+  sources:
+    - 'src/**/*'
+    - 'tsconfig.json'
+    - 'package.json'
+    - '/pnpm-lock.yaml'
+  # What the build reads besides the sources.
+  site:
+    - 'public/**/*'
+    - 'scripts/**/*'
+    - 'index.html'
+    - 'vite.config.ts'
+
+# Without a moon toolchain, node_modules/.bin is not on the PATH of a task, so
+# each binary is called by its path. Not through `pnpm exec`: on a machine with
+# proto, moon puts proto's shims first on the PATH, and its pnpm shim refuses
+# to run until proto has installed the version of `packageManager` itself.
+tasks:
+  dev:
+    command: 'node_modules/.bin/vite'
+    preset: 'server'
+
+  # The build Cloudflare runs (`pnpm build` at the root). The footer year is
+  # read from the clock (`__BUILD_YEAR__`, vite.config.ts), which the cache
+  # does not see: around New Year, `moon run web:build --force` rebuilds.
+  build:
+    script: 'node_modules/.bin/vite build && node scripts/build-static-files.mjs'
+    inputs:
+      - '@group(sources)'
+      - '@group(site)'
+    outputs:
+      - 'dist'
+
+  preview:
+    command: 'node_modules/.bin/vite preview --outDir dist/client'
+    preset: 'server'
+    deps:
+      - '~:build'
+
+  typecheck:
+    command: 'node_modules/.bin/tsc --noEmit'
+    inputs:
+      - '@group(sources)'
+
+  test:
+    command: 'node_modules/.bin/vitest run'
+    inputs:
+      - '@group(sources)'
+      - 'vitest.config.ts'
+
+  # effect-tsgo patches oxlint in node_modules so that it runs the Effect rules.
+  lint:
+    script: 'node_modules/.bin/oxlint src && node_modules/.bin/effect-tsgo patch --no-typescript --oxlint && node_modules/.bin/oxlint --config .oxlintrc.effect.json --deny-warnings src'
+    inputs:
+      - '@group(sources)'
+      - '.oxlintrc.json'
+      - '.oxlintrc.effect.json'
