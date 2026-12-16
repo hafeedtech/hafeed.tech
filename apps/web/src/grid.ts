@@ -1,6 +1,6 @@
-import { Array, Match, Number, Option, Schema, pipe } from 'effect'
+import { Array, Match, Option, Schema, pipe } from 'effect'
 
-import { ARTICLES, ROLES } from './content'
+import { ARTICLES, ROLES, type Role } from './content'
 
 // POSITION
 
@@ -17,18 +17,61 @@ export type Direction = typeof Direction.Type
 
 // GRID SHAPE
 
+// One column per section of the footer: home, expertise, writing, contact.
+export const EXPERTISE_COLUMN = 1
+export const ARTICLES_COLUMN = 2
+
+// The expertise column: its overview, one panel per role, then the
+// technologies and the clients.
+export const EXPERTISE_POSITION: Position = { column: EXPERTISE_COLUMN, row: 0 }
+
+export const rolePosition = (index: number): Position => ({
+  column: EXPERTISE_COLUMN,
+  row: index + 1,
+})
+
+export const TECHNOLOGIES_POSITION: Position = rolePosition(ROLES.length)
+export const CLIENTS_POSITION: Position = rolePosition(ROLES.length + 1)
+
+export const roleAt = (position: Position): Option.Option<Role> =>
+  position.column === EXPERTISE_COLUMN
+    ? Array.get(ROLES, position.row - 1)
+    : Option.none()
+
+// What a row of the expertise column shows. The one place that knows the
+// order of its panels, with the positions above.
+export const matchExpertiseRow = <A>(
+  row: number,
+  cases: Readonly<{
+    onOverview: () => A
+    onRole: (role: Role, index: number) => A
+    onTechnologies: () => A
+    onClients: () => A
+  }>,
+): A =>
+  row === TECHNOLOGIES_POSITION.row
+    ? cases.onTechnologies()
+    : row === CLIENTS_POSITION.row
+      ? cases.onClients()
+      : pipe(
+          Array.get(ROLES, row - 1),
+          Option.match({
+            onNone: cases.onOverview,
+            onSome: role => cases.onRole(role, row - 1),
+          }),
+        )
+
+export const WRITING_POSITION: Position = { column: ARTICLES_COLUMN, row: 0 }
+export const CONTACT_POSITION: Position = { column: 3, row: 0 }
+
 // The main journey (arrows, wheel, swipe). Articles are left out: they are
 // opened from the writing panel and read apart.
 export const FLOW_COLUMN_SIZES: ReadonlyArray<number> = [
   1,
-  1 + ROLES.length,
-  1,
-  1,
+  CLIENTS_POSITION.row + 1,
   1,
   1,
 ]
-
-const ARTICLES_COLUMN = 3
 
 // Every rendered panel, articles included (routes, prerender, Markdown).
 export const COLUMN_SIZES: ReadonlyArray<number> = Array.map(
@@ -64,10 +107,6 @@ export const linearIndex = ({ column, row }: Position): number =>
     Array.take(column),
     Array.reduce(0, (total, size) => total + size),
   ) + row
-
-export const isValidPosition = ({ column, row }: Position): boolean =>
-  Number.between(column, { minimum: 0, maximum: LAST_COLUMN }) &&
-  Number.between(row, { minimum: 0, maximum: lastRow(column) })
 
 export const isSamePosition = (a: Position, b: Position): boolean =>
   a.column === b.column && a.row === b.row

@@ -5,7 +5,6 @@
 import { Array, Match, Option, pipe } from 'effect'
 
 import {
-  ARTICLES_COLUMN,
   articleAt,
   articleMarkdown,
   articleMeta,
@@ -27,7 +26,21 @@ import {
   localize,
 } from './content'
 import { UI } from './copy'
-import { COLUMN_SIZES, HOME, type Position } from './grid'
+import {
+  ARTICLES_COLUMN,
+  CLIENTS_POSITION,
+  COLUMN_SIZES,
+  CONTACT_POSITION,
+  EXPERTISE_COLUMN,
+  EXPERTISE_POSITION,
+  HOME,
+  type Position,
+  TECHNOLOGIES_POSITION,
+  WRITING_POSITION,
+  matchExpertiseRow,
+  roleAt,
+  rolePosition,
+} from './grid'
 import { SITE_ORIGIN, positionToPath } from './route'
 
 // TEXT
@@ -72,8 +85,6 @@ export const ALL_POSITIONS: ReadonlyArray<Position> = Array.flatMap(
   (size, column) => Array.makeBy(size, row => ({ column, row })),
 )
 
-const CONTACT_POSITION: Position = { column: 5, row: 0 }
-
 // HELPERS
 
 const contactLinks = (language: Language): ReadonlyArray<string> => [
@@ -85,46 +96,50 @@ const contactLinks = (language: Language): ReadonlyArray<string> => [
 const pageTitle = (position: Position, language: Language): string =>
   Match.value(position.column).pipe(
     Match.when(0, () => IDENTITY.domain),
-    Match.when(1, () =>
-      pipe(
-        Array.get(ROLES, position.row - 1),
-        Option.match({
-          onNone: () => localize(language, UI.rolesTitle),
-          onSome: role => localize(language, role.title),
+    Match.when(EXPERTISE_COLUMN, () =>
+      localize(
+        language,
+        matchExpertiseRow<Localized>(position.row, {
+          onOverview: () => UI.rolesTitle,
+          onRole: role => role.title,
+          onTechnologies: () => UI.stackTitle,
+          onClients: () => UI.clientsTitle,
         }),
       ),
     ),
-    Match.when(2, () => localize(language, UI.stackTitle)),
-    Match.when(3, () =>
+    Match.when(ARTICLES_COLUMN, () =>
       Option.match(articleAt(position), {
         onNone: () => localize(language, UI.publicationsTitle),
         onSome: article => localize(language, article.title),
       }),
     ),
-    Match.when(4, () => localize(language, UI.clientsTitle)),
     Match.orElse(() => localize(language, UI.contactTitle)),
   )
 
-// Short page name, as in the site navigation.
-const pageName = (position: Position, language: Language): string =>
-  pipe(
-    Array.get(ROLES, position.row - 1),
-    Option.filter(() => position.column === 1),
-    Option.map(role => role.title),
-    Option.orElse(() =>
-      Option.map(articleAt(position), article => article.title),
-    ),
-    Option.match({
-      onNone: () => sectionLabel(position, language),
-      onSome: title => localize(language, title),
-    }),
-  )
+// The name of a page of its own inside a section: a role, the technologies,
+// the clients, an article.
+const ownName = (position: Position): Option.Option<Localized> =>
+  position.column === EXPERTISE_COLUMN
+    ? matchExpertiseRow<Option.Option<Localized>>(position.row, {
+        onOverview: () => Option.none(),
+        onRole: role => Option.some(role.title),
+        onTechnologies: () => Option.some(UI.stackEyebrow),
+        onClients: () => Option.some(UI.clientsEyebrow),
+      })
+    : Option.map(articleAt(position), article => article.title)
+
+// Short page name, as in the site navigation: the label of a panel, and what
+// the title of its document starts with.
+export const pageName = (position: Position, language: Language): string =>
+  Option.match(ownName(position), {
+    onNone: () => sectionLabel(position, language),
+    onSome: name => localize(language, name),
+  })
 
 // One-line description of a page, for llms.txt.
 const pageSummary = (position: Position, language: Language): string =>
   pipe(
-    Array.get(ROLES, position.row - 1),
-    Option.filter(() => position.column === 1),
+    roleAt(position),
     Option.map(role => role.promise),
     Option.orElse(() =>
       Option.map(articleAt(position), article => article.summary),
@@ -143,7 +158,7 @@ const documentTitle = (position: Position, language: Language): string =>
     ? `${IDENTITY.domain} — ${IDENTITY.name}, ${localize(language, IDENTITY.headline)}`
     : `${pageName(position, language)} — ${IDENTITY.domain}`
 
-const sectionLabel = (position: Position, language: Language): string =>
+export const sectionLabel = (position: Position, language: Language): string =>
   pipe(
     Array.get(SECTIONS, position.column),
     Option.map(section => localize(language, section.label)),
@@ -174,7 +189,20 @@ const footer = (language: Language): string =>
   ].join('\n')
 
 const roleLink = (role: Role, index: number, language: Language): string =>
-  `- [${localize(language, role.title)}](${absolute(pagePath({ column: 1, row: index + 1 }))}) : ${localize(language, role.promise)}`
+  `- [${localize(language, role.title)}](${absolute(pagePath(rolePosition(index)))}) : ${localize(language, role.promise)}`
+
+const pageLink = (position: Position, language: Language): string =>
+  `[${pageName(position, language)}](${absolute(pagePath(position))})`
+
+// The pages that open or close a section: everything but the roles and the
+// articles, which their own section lists.
+const MAIN_PAGES: ReadonlyArray<Position> = [
+  EXPERTISE_POSITION,
+  TECHNOLOGIES_POSITION,
+  CLIENTS_POSITION,
+  WRITING_POSITION,
+  CONTACT_POSITION,
+]
 
 // PAGE BODIES
 
@@ -191,14 +219,7 @@ const homeBody = (language: Language): ReadonlyArray<string> => [
   '',
   `## ${localize(language, MD.pages)}`,
   '',
-  ...pipe(
-    ALL_POSITIONS,
-    Array.filter(position => position.row === 0 && position.column > 0),
-    Array.map(
-      position =>
-        `- [${sectionLabel(position, language)}](${absolute(pagePath(position))})`,
-    ),
-  ),
+  ...Array.map(MAIN_PAGES, position => `- ${pageLink(position, language)}`),
   '',
   `## ${localize(language, MD.contact)}`,
   '',
@@ -211,6 +232,14 @@ const rolesBody = (language: Language): ReadonlyArray<string> => [
   localize(language, UI.rolesLead),
   '',
   ...Array.map(ROLES, (role, index) => roleLink(role, index, language)),
+  '',
+  `## ${localize(language, UI.seeAlso)}`,
+  '',
+  ...Array.map(
+    [TECHNOLOGIES_POSITION, CLIENTS_POSITION],
+    position =>
+      `- ${pageLink(position, language)} : ${pageTitle(position, language)}`,
+  ),
   '',
   `[${localize(language, UI.contactMe)}](${absolute(pagePath(CONTACT_POSITION))})`,
 ]
@@ -275,7 +304,7 @@ const articleBody = (
   '',
   articleMarkdown(article, language).trim(),
   '',
-  `[${localize(language, UI.allArticles)}](${absolute(pagePath({ column: ARTICLES_COLUMN, row: 0 }))}) · [${localize(language, UI.contactMe)}](${absolute(pagePath(CONTACT_POSITION))})`,
+  `[${localize(language, UI.allArticles)}](${absolute(pagePath(WRITING_POSITION))}) · [${localize(language, UI.contactMe)}](${absolute(pagePath(CONTACT_POSITION))})`,
 ]
 
 const clientsBody = (language: Language): ReadonlyArray<string> => [
@@ -309,23 +338,20 @@ const pageBody = (
 ): ReadonlyArray<string> =>
   Match.value(position.column).pipe(
     Match.when(0, () => homeBody(language)),
-    Match.when(1, () =>
-      pipe(
-        Array.get(ROLES, position.row - 1),
-        Option.match({
-          onNone: () => rolesBody(language),
-          onSome: role => roleBody(role, language),
-        }),
-      ),
+    Match.when(EXPERTISE_COLUMN, () =>
+      matchExpertiseRow(position.row, {
+        onOverview: () => rolesBody(language),
+        onRole: role => roleBody(role, language),
+        onTechnologies: () => technologiesBody(language),
+        onClients: () => clientsBody(language),
+      }),
     ),
-    Match.when(2, () => technologiesBody(language)),
-    Match.when(3, () =>
+    Match.when(ARTICLES_COLUMN, () =>
       Option.match(articleAt(position), {
         onNone: () => publicationsBody(language),
         onSome: article => articleBody(article, language),
       }),
     ),
-    Match.when(4, () => clientsBody(language)),
     Match.orElse(() => contactBody(language)),
   )
 

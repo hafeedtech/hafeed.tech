@@ -4,12 +4,7 @@
 
 import { Array, Match, Option, pipe } from 'effect'
 
-import {
-  ARTICLES_COLUMN,
-  articleAt,
-  articlePosition,
-  articleWordCount,
-} from './articles'
+import { articleAt, articlePosition, articleWordCount } from './articles'
 import {
   ARTICLES,
   type Article,
@@ -24,16 +19,22 @@ import {
   localize,
 } from './content'
 import { UI } from './copy'
-import { type Position } from './grid'
-import { ALL_POSITIONS, pagePath } from './markdown'
+import {
+  ARTICLES_COLUMN,
+  CONTACT_POSITION,
+  EXPERTISE_COLUMN,
+  EXPERTISE_POSITION,
+  type Position,
+  WRITING_POSITION,
+  matchExpertiseRow,
+  rolePosition,
+} from './grid'
+import { ALL_POSITIONS, pageName, pagePath } from './markdown'
 import { ALL_PATHS, SITE_ORIGIN, positionToPath } from './route'
 
 const DESCRIPTION_MAX_LENGTH = 160
 
 const absolute = (path: string): string => `${SITE_ORIGIN}${path}`
-
-const roleAt = (position: Position): Option.Option<Role> =>
-  position.column === 1 ? Array.get(ROLES, position.row - 1) : Option.none()
 
 const listOf = (items: ReadonlyArray<string>, language: Language): string =>
   pipe(
@@ -77,33 +78,32 @@ const rawDescription = (position: Position, language: Language): string =>
         ? `${IDENTITY.name} : ${localize(language, IDENTITY.headline).toLowerCase()}. Des idées aux produits numériques fiables, utilisés chaque jour.`
         : `${IDENTITY.name}: ${localize(language, IDENTITY.headline).toLowerCase()}. From ideas to dependable digital products, used every day.`,
     ),
-    Match.when(1, () =>
-      pipe(
-        roleAt(position),
-        Option.match({
-          onNone: () =>
-            `${localize(language, UI.rolesTitle)} ${listOf(
-              Array.map(ROLES, role => localize(language, role.title)),
-              language,
-            )}.`,
-          onSome: role =>
-            `${localize(language, role.title)} — ${localize(language, role.promise)} ${IDENTITY.name}, ${IDENTITY.domain}.`,
-        }),
-      ),
+    Match.when(EXPERTISE_COLUMN, () =>
+      matchExpertiseRow(position.row, {
+        onOverview: () =>
+          `${localize(language, UI.rolesTitle)} ${listOf(
+            Array.map(ROLES, role => localize(language, role.title)),
+            language,
+          )}.`,
+        onRole: role =>
+          `${localize(language, role.title)} — ${localize(language, role.promise)} ${IDENTITY.name}, ${IDENTITY.domain}.`,
+        onTechnologies: () =>
+          `${localize(language, UI.stackTitle)} ${listOf(
+            pipe(
+              TECHNOLOGIES,
+              Array.take(6),
+              Array.map(technology => technology.name),
+            ),
+            language,
+          )}…`,
+        onClients: () =>
+          `${localize(language, UI.clientsTitle)} ${listOf(
+            Array.map(CLIENTS, client => client.name),
+            language,
+          )}.`,
+      }),
     ),
-    Match.when(
-      2,
-      () =>
-        `${localize(language, UI.stackTitle)} ${listOf(
-          pipe(
-            TECHNOLOGIES,
-            Array.take(6),
-            Array.map(technology => technology.name),
-          ),
-          language,
-        )}…`,
-    ),
-    Match.when(3, () =>
+    Match.when(ARTICLES_COLUMN, () =>
       Option.match(articleAt(position), {
         onNone: () =>
           `${localize(language, UI.publicationsTitle)} ${listOf(
@@ -115,14 +115,6 @@ const rawDescription = (position: Position, language: Language): string =>
           )}.`,
         onSome: article => localize(language, article.summary),
       }),
-    ),
-    Match.when(
-      4,
-      () =>
-        `${localize(language, UI.clientsTitle)} ${listOf(
-          Array.map(CLIENTS, client => client.name),
-          language,
-        )}.`,
     ),
     Match.orElse(
       () => `${localize(language, UI.contactLead)} ${IDENTITY.email}`,
@@ -146,14 +138,14 @@ const pageUrl = (position: Position): string =>
   absolute(positionToPath(position))
 
 const roleServiceId = (role: Role): string =>
-  `${absolute(positionToPath({ column: 1, row: 0 }))}/${role.id}#service`
+  `${absolute(positionToPath(EXPERTISE_POSITION))}/${role.id}#service`
 
 const roleService = (role: Role, index: number): JsonLd => ({
   '@type': 'Service',
   '@id': roleServiceId(role),
   name: localize('fr', role.title),
   description: localize('fr', role.promise),
-  url: pageUrl({ column: 1, row: index + 1 }),
+  url: pageUrl(rolePosition(index)),
   provider: { '@id': PERSON_ID },
 })
 
@@ -218,22 +210,14 @@ const breadcrumb = (position: Position): Option.Option<JsonLd> => {
     name: sectionName(position.column),
     url: pageUrl({ column: position.column, row: 0 }),
   }
+  // A page inside a section (a role, the technologies, the clients, an
+  // article) comes after the section it belongs to.
   const crumbs = [
     { name: sectionName(0), url: absolute('/') },
     sectionCrumb,
-    ...pipe(
-      roleAt(position),
-      Option.map(role => role.title),
-      Option.orElse(() =>
-        Option.map(articleAt(position), article => article.title),
-      ),
-      Option.match({
-        onNone: () => [],
-        onSome: name => [
-          { name: localize('fr', name), url: pageUrl(position) },
-        ],
-      }),
-    ),
+    ...(position.row === 0
+      ? []
+      : [{ name: pageName(position, 'fr'), url: pageUrl(position) }]),
   ]
   return Option.some({
     '@type': 'BreadcrumbList',
@@ -249,16 +233,21 @@ const breadcrumb = (position: Position): Option.Option<JsonLd> => {
 const pageExtras = (position: Position): JsonLd =>
   Match.value(position.column).pipe(
     Match.when(0, () => ({ mainEntity: { '@id': PERSON_ID } })),
-    Match.when(1, () =>
-      pipe(
-        roleAt(position),
-        Option.match({
-          onNone: () => ({ mainEntity: { '@id': SERVICE_ID } }),
-          onSome: role => ({ mainEntity: { '@id': roleServiceId(role) } }),
+    Match.when(EXPERTISE_COLUMN, () =>
+      matchExpertiseRow<JsonLd>(position.row, {
+        onOverview: () => ({ mainEntity: { '@id': SERVICE_ID } }),
+        onRole: role => ({ mainEntity: { '@id': roleServiceId(role) } }),
+        onTechnologies: () => ({}),
+        onClients: () => ({
+          mentions: Array.map(CLIENTS, client => ({
+            '@type': 'Organization',
+            name: client.name,
+            url: client.url,
+          })),
         }),
-      ),
+      }),
     ),
-    Match.when(3, () =>
+    Match.when(ARTICLES_COLUMN, () =>
       Option.match(articleAt(position), {
         onNone: () => ({
           mainEntity: {
@@ -274,18 +263,12 @@ const pageExtras = (position: Position): JsonLd =>
         onSome: article => ({ mainEntity: { '@id': blogPostingId(article) } }),
       }),
     ),
-    Match.when(4, () => ({
-      mentions: Array.map(CLIENTS, client => ({
-        '@type': 'Organization',
-        name: client.name,
-        url: client.url,
-      })),
-    })),
     Match.orElse(() => ({})),
   )
 
 const webPage = (position: Position, title: string): JsonLd => ({
-  '@type': position.column === 5 ? 'ContactPage' : 'WebPage',
+  '@type':
+    position.column === CONTACT_POSITION.column ? 'ContactPage' : 'WebPage',
   '@id': `${pageUrl(position)}#webpage`,
   url: pageUrl(position),
   name: title,
@@ -298,7 +281,7 @@ const webPage = (position: Position, title: string): JsonLd => ({
 })
 
 const blogPostingId = (article: Article): string =>
-  `${absolute(positionToPath({ column: ARTICLES_COLUMN, row: 0 }))}/${article.slug}#article`
+  `${absolute(positionToPath(WRITING_POSITION))}/${article.slug}#article`
 
 const blogPosting = (article: Article, position: Position): JsonLd => ({
   '@type': 'BlogPosting',
@@ -406,9 +389,7 @@ const lastmodFor = (path: string): Option.Option<string> =>
   pipe(
     ARTICLES,
     Array.findFirst(
-      article =>
-        path ===
-        `${positionToPath({ column: ARTICLES_COLUMN, row: 0 })}/${article.slug}`,
+      article => path === `${positionToPath(WRITING_POSITION)}/${article.slug}`,
     ),
     Option.map(article => article.datePublished),
   )

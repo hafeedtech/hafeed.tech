@@ -12,9 +12,7 @@ import {
 } from './articleMarkdown'
 import { ARTICLES, type Article, type Language, localize } from './content'
 import { UI } from './copy'
-import { type Position } from './grid'
-
-export const ARTICLES_COLUMN = 3
+import { ARTICLES_COLUMN, type Position } from './grid'
 
 export const articleAt = (position: Position): Option.Option<Article> =>
   position.column === ARTICLES_COLUMN
