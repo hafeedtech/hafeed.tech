@@ -1464,7 +1464,7 @@ const contactPanel = (
     ),
     h.div
       .class(
-        'rule eyebrow flex flex-col gap-3 pt-5 sm:flex-row sm:items-center sm:justify-between',
+        'rule eyebrow flex flex-col gap-3 pt-5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between',
       )
       .children(
         h.span(`© ${__BUILD_YEAR__} ${IDENTITY.name}`),

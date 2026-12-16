@@ -648,15 +648,35 @@ describe('markdown versions', () => {
 
   test('the contact links end with the source code of the site', () => {
     const repository = '<https://github.com/hafeedtech/hafeed.tech>'
-    expect(pageMarkdown({ column: 5, row: 0 }, 'fr')).toContain(
-      `- Code source : ${repository}`,
-    )
-    expect(pageMarkdown({ column: 5, row: 0 }, 'en')).toContain(
-      `- Source code : ${repository}`,
-    )
-    expect(pageMarkdown({ column: 0, row: 0 }, 'fr')).toContain(
-      `- Code source : ${repository}`,
-    )
+    // The line that follows another link of the list, and that no other
+    // link follows.
+    const endsTheLinks = (markdown: string, line: string): boolean => {
+      const lines = markdown.split('\n')
+      const index = lines.indexOf(line)
+      return (
+        index > 0 &&
+        (lines[index - 1] ?? '').startsWith('- ') &&
+        !(lines[index + 1] ?? '').startsWith('- ')
+      )
+    }
+    expect(
+      endsTheLinks(
+        pageMarkdown({ column: 5, row: 0 }, 'fr'),
+        `- Code source : ${repository}`,
+      ),
+    ).toBe(true)
+    expect(
+      endsTheLinks(
+        pageMarkdown({ column: 5, row: 0 }, 'en'),
+        `- Source code : ${repository}`,
+      ),
+    ).toBe(true)
+    expect(
+      endsTheLinks(
+        pageMarkdown({ column: 0, row: 0 }, 'fr'),
+        `- Code source : ${repository}`,
+      ),
+    ).toBe(true)
   })
 
   test('placeholder contact links are left out', () => {

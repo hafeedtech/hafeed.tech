@@ -256,6 +256,20 @@ describe('view', () => {
     }),
   )
 
+  it.effect('the link to the source code follows the language', () =>
+    Effect.gen(function* () {
+      const s = yield* sceneOf({
+        ...initialModel,
+        language: 'en',
+        position: { column: 5, row: 0 },
+      })
+      carouselsMounted(s)
+      s.expect(
+        role('link', { name: 'Source code (opens in a new tab)' }),
+      ).toHaveAttribute('href', 'https://github.com/hafeedtech/hafeed.tech')
+    }),
+  )
+
   it.effect('the writing panel links to every article', () =>
     Effect.gen(function* () {
       const s = yield* sceneOf({
