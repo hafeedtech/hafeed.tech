@@ -2,7 +2,20 @@ import { Array, Match, Option, Schema, pipe } from 'effect'
 import { Route } from 'effect/ui'
 
 import { ARTICLES, ROLES } from './content'
-import { COLUMN_SIZES, HOME, type Position, isValidPosition } from './grid'
+import {
+  ARTICLES_COLUMN,
+  CLIENTS_POSITION,
+  COLUMN_SIZES,
+  CONTACT_POSITION,
+  EXPERTISE_COLUMN,
+  EXPERTISE_POSITION,
+  HOME,
+  type Position,
+  TECHNOLOGIES_POSITION,
+  WRITING_POSITION,
+  matchExpertiseRow,
+  rolePosition,
+} from './grid'
 
 export const SITE_ORIGIN = 'https://hafeed.tech'
 
@@ -42,10 +55,10 @@ export const urlToRoute = (url: string): AppRoute => {
 
 // GRID MAPPING
 
-const roleRow = (role: string): Option.Option<number> =>
+const positionOfRole = (role: string): Option.Option<Position> =>
   pipe(
     Array.findFirstIndex(ROLES, candidate => candidate.id === role),
-    Option.map(index => index + 1),
+    Option.map(rolePosition),
   )
 
 const articleRow = (slug: string): Option.Option<number> =>
@@ -57,15 +70,17 @@ const articleRow = (slug: string): Option.Option<number> =>
 export const routeToPosition = (route: AppRoute): Option.Option<Position> =>
   AppRoute.match(route, {
     Home: () => Option.some(HOME),
-    Expertise: () => Option.some({ column: 1, row: 0 }),
-    ExpertiseRole: ({ params }) =>
-      Option.map(roleRow(params.role), row => ({ column: 1, row })),
-    Technologies: () => Option.some({ column: 2, row: 0 }),
-    Writing: () => Option.some({ column: 3, row: 0 }),
+    Expertise: () => Option.some(EXPERTISE_POSITION),
+    ExpertiseRole: ({ params }) => positionOfRole(params.role),
+    Technologies: () => Option.some(TECHNOLOGIES_POSITION),
+    Writing: () => Option.some(WRITING_POSITION),
     WritingArticle: ({ params }) =>
-      Option.map(articleRow(params.slug), row => ({ column: 3, row })),
-    Clients: () => Option.some({ column: 4, row: 0 }),
-    Contact: () => Option.some({ column: 5, row: 0 }),
+      Option.map(articleRow(params.slug), row => ({
+        column: ARTICLES_COLUMN,
+        row,
+      })),
+    Clients: () => Option.some(CLIENTS_POSITION),
+    Contact: () => Option.some(CONTACT_POSITION),
     NotFound: () => Option.none(),
   })
 
@@ -74,17 +89,15 @@ export const urlToPosition = (url: string): Option.Option<Position> =>
 
 export const positionToRoute = (position: Position): AppRoute =>
   Match.value(position.column).pipe(
-    Match.when(1, () =>
-      pipe(
-        Array.get(ROLES, position.row - 1),
-        Option.match({
-          onNone: () => AppRoute.Expertise(),
-          onSome: role => AppRoute.ExpertiseRole({ params: { role: role.id } }),
-        }),
-      ),
+    Match.when(EXPERTISE_COLUMN, () =>
+      matchExpertiseRow<AppRoute>(position.row, {
+        onOverview: () => AppRoute.Expertise(),
+        onRole: role => AppRoute.ExpertiseRole({ params: { role: role.id } }),
+        onTechnologies: () => AppRoute.Technologies(),
+        onClients: () => AppRoute.Clients(),
+      }),
     ),
-    Match.when(2, () => AppRoute.Technologies()),
-    Match.when(3, () =>
+    Match.when(ARTICLES_COLUMN, () =>
       pipe(
         Array.get(ARTICLES, position.row - 1),
         Option.match({
@@ -94,8 +107,7 @@ export const positionToRoute = (position: Position): AppRoute =>
         }),
       ),
     ),
-    Match.when(4, () => AppRoute.Clients()),
-    Match.when(5, () => AppRoute.Contact()),
+    Match.when(CONTACT_POSITION.column, () => AppRoute.Contact()),
     Match.orElse(() => AppRoute.Home()),
   )
 
@@ -114,6 +126,26 @@ const parseIndex = (segment: string): Option.Option<number> =>
     ? Option.some(globalThis.Number(segment))
     : Option.none()
 
+// The grid these links were written for had six columns: the technologies
+// and the clients each had their own, on either side of the writing.
+const LEGACY_COLUMNS: ReadonlyArray<
+  Readonly<{ first: Position; size: number }>
+> = [
+  { first: HOME, size: 1 },
+  { first: EXPERTISE_POSITION, size: 1 + ROLES.length },
+  { first: TECHNOLOGIES_POSITION, size: 1 },
+  { first: WRITING_POSITION, size: 1 + ARTICLES.length },
+  { first: CLIENTS_POSITION, size: 1 },
+  { first: CONTACT_POSITION, size: 1 },
+]
+
+const legacyPosition = (column: number, row: number): Option.Option<Position> =>
+  pipe(
+    Array.get(LEGACY_COLUMNS, column),
+    Option.filter(({ size }) => row < size),
+    Option.map(({ first }) => ({ column: first.column, row: first.row + row })),
+  )
+
 export const legacyHashToPosition = (hash: string): Option.Option<Position> => {
   const segments = hash.replace(/^#?\/?/, '').split('/')
   return segments.length === 2
@@ -122,7 +154,7 @@ export const legacyHashToPosition = (hash: string): Option.Option<Position> => {
           column: pipe(Array.get(segments, 0), Option.flatMap(parseIndex)),
           row: pipe(Array.get(segments, 1), Option.flatMap(parseIndex)),
         }),
-        Option.filter(isValidPosition),
+        Option.flatMap(({ column, row }) => legacyPosition(column, row)),
       )
     : Option.none()
 }

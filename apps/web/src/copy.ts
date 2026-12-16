@@ -32,6 +32,7 @@ export const UI = {
     en: 'I work across four areas, on their own or combined to fit your needs. Pick one, or scroll to see them all.',
   },
   whatYouGet: { fr: 'Ce que je vous apporte', en: 'What you get' },
+  seeAlso: { fr: 'Voir aussi', en: 'See also' },
   stackEyebrow: { fr: 'Technologies', en: 'Technologies' },
   stackTitle: {
     fr: 'Des outils éprouvés, choisis pour durer.',
@@ -120,6 +121,7 @@ export const UI = {
   },
   previousArticle: { fr: 'Article précédent', en: 'Previous article' },
   nextArticle: { fr: 'Article suivant', en: 'Next article' },
+  clientsEyebrow: { fr: 'Références', en: 'Clients' },
   clientsTitle: {
     fr: 'Ils me font confiance.',
     en: 'They trust my work.',
