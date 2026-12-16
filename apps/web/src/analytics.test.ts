@@ -50,13 +50,21 @@ describe('the tracker tag', () => {
     const [inline, tracker] = scripts
     expect(inline?.[1]).toBe('')
     expect(tracker?.[1]).toContain(' defer ')
-    expect(tracker?.[1]).toContain('src="https://cloud.umami.is/script.js"')
-    expect(tracker?.[1]).toMatch(/data-website-id="[0-9a-f-]{36}"/)
+    expect(tracker?.[1]).toContain(
+      'src="https://umami-cloud-free.fly.dev/script.js"',
+    )
+    expect(tracker?.[1]).toContain(
+      'data-website-id="70d44077-898b-414f-9b67-f3519ad0a4d7"',
+    )
     expect(tracker?.[1]).toContain('data-domains="hafeed.tech"')
     expect(tracker?.[1]).toContain('data-exclude-hash="true"')
     expect(tracker?.[1]).toContain(
       `data-before-send="${ANALYTICS_BEFORE_SEND}"`,
     )
+  })
+
+  test('is served by the self-hosted instance, no longer by Umami Cloud', () => {
+    expect(ANALYTICS).not.toContain('cloud.umami.is')
   })
 
   test('the inline script, as written in the page, pins the landing', () => {

@@ -1,7 +1,8 @@
 // Audience measurement with Umami, added to the head of every prerendered
-// page (src/entry.server.ts). The tracker sets no cookie and writes nothing in
-// the browser. The privacy notice of the contact panel says what it collects
-// and lets the visitor refuse it.
+// page (src/entry.server.ts). The tracker comes from a self-hosted instance
+// (`TRACKER`) and sends what it measures back to it. It sets no cookie and
+// writes nothing in the browser. The privacy notice of the contact panel says
+// what it collects, where it goes, and lets the visitor refuse it.
 //
 // It sends a page view once the page has loaded, then one at each move in
 // the grid (a `history.replaceState`). The `utm_*` parameters of the address
@@ -14,8 +15,8 @@
 // - `data-exclude-hash` leaves `#terminal` out, which is no page of its own.
 // - `data-before-send` names the function `pinLanding` installs.
 
-const TRACKER = 'https://cloud.umami.is/script.js'
-const WEBSITE_ID = '451888bd-f3e7-4e73-ac59-59ac9ca51b9e'
+const TRACKER = 'https://umami-cloud-free.fly.dev/script.js'
+const WEBSITE_ID = '70d44077-898b-414f-9b67-f3519ad0a4d7'
 const PRODUCTION_HOST = 'hafeed.tech'
 
 export const ANALYTICS_BEFORE_SEND = 'hafeedBeforeSend'

@@ -159,9 +159,12 @@ export const UI = {
 } satisfies Record<string, Localized>
 
 // The privacy notice of the contact panel (`privacyView`). What it says about
-// the audience measurement is what src/analytics.ts does and what Umami
-// states for an account of the EU region on its free plan: change one, change
-// the other. The six months are that plan's retention.
+// the audience measurement is what src/analytics.ts does and how the
+// self-hosted Umami instance it reports to is set up: a Fly.io machine and a
+// Neon database, both in Frankfurt. Change one, change the other.
+//
+// NOTE: Umami deletes nothing by itself. The six months are a promise the
+// instance has to keep, by purging older statistics from its database.
 export const PRIVACY = {
   title: { fr: 'Confidentialité', en: 'Privacy' },
   intro: {
@@ -170,18 +173,18 @@ export const PRIVACY = {
   },
   audienceTitle: { fr: 'Mesure d’audience', en: 'Audience measurement' },
   audienceText: {
-    fr: 'Pour savoir quelles pages sont lues et d’où viennent les visites (le QR code d’une carte de visite, par exemple), ce site utilise Umami Cloud, un service d’Umami Software, Inc. À chaque page vue, il reçoit l’adresse et le titre de la page, la page d’où vous venez, la taille de votre écran et la langue de votre navigateur. Il en déduit votre navigateur, votre système, le type d’appareil et une localisation approximative (pays, région, ville).',
-    en: 'To know which pages are read and where visits come from (the QR code of a business card, for instance), this site uses Umami Cloud, a service of Umami Software, Inc. With each page view it receives the address and the title of the page, the page you came from, the size of your screen and the language of your browser. From these it works out your browser, your system, the kind of device and an approximate location (country, region, city).',
+    fr: 'Pour savoir quelles pages sont lues et d’où viennent les visites (le QR code d’une carte de visite, par exemple), ce site utilise Umami, un logiciel libre que j’héberge moi-même. À chaque page vue, il reçoit l’adresse et le titre de la page, la page d’où vous venez, la taille de votre écran et la langue de votre navigateur. Il en déduit votre navigateur, votre système, le type d’appareil et une localisation approximative (pays, région, ville).',
+    en: 'To know which pages are read and where visits come from (the QR code of a business card, for instance), this site uses Umami, free software that I host myself. With each page view it receives the address and the title of the page, the page you came from, the size of your screen and the language of your browser. From these it works out your browser, your system, the kind of device and an approximate location (country, region, city).',
   },
   addressTitle: { fr: 'Adresse IP', en: 'IP address' },
   addressText: {
-    fr: 'Umami s’en sert le temps de calculer cette localisation et un identifiant de visiteur qui change chaque mois. Elle n’est pas conservée dans les statistiques, mais peut figurer dans les journaux techniques d’Umami et de ses prestataires.',
-    en: 'Umami uses it for as long as it takes to work out this location and a visitor identifier that changes every month. It is not kept in the statistics, but may appear in the technical logs of Umami and of its providers.',
+    fr: 'Umami s’en sert le temps de calculer cette localisation et un identifiant de visiteur qui change chaque mois. Elle n’est pas conservée dans les statistiques, mais peut figurer dans les journaux techniques de mes hébergeurs.',
+    en: 'Umami uses it for as long as it takes to work out this location and a visitor identifier that changes every month. It is not kept in the statistics, but may appear in the technical logs of my hosting providers.',
   },
   storageTitle: { fr: 'Hébergement et durée', en: 'Hosting and retention' },
   storageText: {
-    fr: 'Les statistiques sont stockées dans l’Union européenne et conservées six mois. L’acheminement des requêtes et les journaux techniques peuvent passer par des prestataires d’Umami établis aux États-Unis.',
-    en: 'The statistics are stored in the European Union and kept for six months. Request routing and technical logs may go through providers of Umami established in the United States.',
+    fr: 'Les statistiques sont stockées dans l’Union européenne, à Francfort, et conservées six mois. Le serveur est hébergé par Fly.io et sa base de données par Neon, deux sociétés établies aux États-Unis : l’acheminement des requêtes et les journaux techniques peuvent passer par elles.',
+    en: 'The statistics are stored in the European Union, in Frankfurt, and kept for six months. The server is hosted by Fly.io and its database by Neon, two companies established in the United States: request routing and technical logs may go through them.',
   },
   basisTitle: { fr: 'Base légale', en: 'Legal basis' },
   basisText: {
@@ -227,8 +230,8 @@ export const PRIVACY = {
     en: 'You can ask for access to your data, for its correction or its erasure, or object to its processing, by writing to me. The statistics do not allow the visits of one person to be found: for them, the button above is the way to object. You can also lodge a complaint with the CNIL, the French data protection authority:',
   },
   updated: {
-    fr: 'Mise à jour : 10 décembre 2026',
-    en: 'Updated: 10 December 2026',
+    fr: 'Mise à jour : 16 décembre 2026',
+    en: 'Updated: 16 December 2026',
   },
 } satisfies Record<string, Localized>
 
