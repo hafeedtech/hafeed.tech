@@ -646,6 +646,19 @@ describe('markdown versions', () => {
     })
   })
 
+  test('the contact links end with the source code of the site', () => {
+    const repository = '<https://github.com/hafeedtech/hafeed.tech>'
+    expect(pageMarkdown({ column: 5, row: 0 }, 'fr')).toContain(
+      `- Code source : ${repository}`,
+    )
+    expect(pageMarkdown({ column: 5, row: 0 }, 'en')).toContain(
+      `- Source code : ${repository}`,
+    )
+    expect(pageMarkdown({ column: 0, row: 0 }, 'fr')).toContain(
+      `- Code source : ${repository}`,
+    )
+  })
+
   test('placeholder contact links are left out', () => {
     expect(pageMarkdown({ column: 5, row: 0 }, 'fr')).not.toContain('TODO')
   })

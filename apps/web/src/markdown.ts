@@ -22,6 +22,7 @@ import {
   ROLES,
   type Role,
   SECTIONS,
+  SOURCE_CODE_URL,
   TECHNOLOGIES,
   localize,
 } from './content'
@@ -75,11 +76,11 @@ const CONTACT_POSITION: Position = { column: 5, row: 0 }
 
 // HELPERS
 
-const contactLinks = (language: Language): ReadonlyArray<string> =>
-  Array.appendAll(
-    [`- ${localize(language, MD.email)} : <mailto:${IDENTITY.email}>`],
-    Array.map(PUBLIC_SOCIAL_LINKS, link => `- ${link.label} : <${link.url}>`),
-  )
+const contactLinks = (language: Language): ReadonlyArray<string> => [
+  `- ${localize(language, MD.email)} : <mailto:${IDENTITY.email}>`,
+  ...Array.map(PUBLIC_SOCIAL_LINKS, link => `- ${link.label} : <${link.url}>`),
+  `- ${localize(language, UI.sourceCode)} : <${SOURCE_CODE_URL}>`,
+]
 
 const pageTitle = (position: Position, language: Language): string =>
   Match.value(position.column).pipe(

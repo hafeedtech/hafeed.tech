@@ -154,6 +154,7 @@ export const UI = {
     fr: 'Crédits photos (Wikimedia Commons)',
     en: 'Photo credits (Wikimedia Commons)',
   },
+  sourceCode: { fr: 'Code source', en: 'Source code' },
   top: { fr: 'Revenir à l’accueil', en: 'Back to home' },
 } satisfies Record<string, Localized>
 

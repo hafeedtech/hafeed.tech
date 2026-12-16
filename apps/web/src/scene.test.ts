@@ -239,6 +239,23 @@ describe('view', () => {
     }),
   )
 
+  it.effect('the contact panel links to the source code of the site', () =>
+    Effect.gen(function* () {
+      const s = yield* sceneOf({
+        ...initialModel,
+        position: { column: 5, row: 0 },
+      })
+      carouselsMounted(s)
+      // Not a profile of the author: no rel="me".
+      s.expect(role('link', { name: 'Code source (nouvel onglet)' }))
+        .toHaveAttribute('href', 'https://github.com/hafeedtech/hafeed.tech')
+        .expect(role('link', { name: 'Code source (nouvel onglet)' }))
+        .toHaveAttribute('rel', 'noopener')
+        .expect(role('link', { name: 'Code source (nouvel onglet)' }))
+        .toHaveAttribute('target', '_blank')
+    }),
+  )
+
   it.effect('the writing panel links to every article', () =>
     Effect.gen(function* () {
       const s = yield* sceneOf({

@@ -31,6 +31,7 @@ import {
   type Role,
   SECTIONS,
   SOCIAL_LINKS,
+  SOURCE_CODE_URL,
   type SectionId,
   TECHNOLOGIES,
   displayDomain,
@@ -1467,6 +1468,12 @@ const contactPanel = (
       )
       .children(
         h.span(`© ${__BUILD_YEAR__} ${IDENTITY.name}`),
+        h.a
+          .attr('href', SOURCE_CODE_URL)
+          .attr('target', '_blank')
+          .attr('rel', 'noopener')
+          .class('text-link w-fit text-ink')
+          .children(localize(language, UI.sourceCode), newTabHint(language, h)),
         panelLink(HOME, h)
           .class('text-link w-fit text-ink')
           .children(`${localize(language, UI.top)} ↑`),

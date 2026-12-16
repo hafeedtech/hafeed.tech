@@ -74,6 +74,10 @@ export const SOCIAL_LINKS: ReadonlyArray<SocialLink> = [
   },
 ]
 
+// The public repository of the site. Its code is under the AGPL, which wants
+// whoever uses the site to be offered its source: hence a link on the site.
+export const SOURCE_CODE_URL = 'https://github.com/hafeedtech/hafeed.tech'
+
 // "https://www.kering.com/" → "kering.com", for display.
 export const displayDomain = (url: string): string =>
   url
