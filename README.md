@@ -48,3 +48,23 @@ the rest fresh.
 
 - [Effect Documentation](https://effect.website)
 - Effect UI guides: `node_modules/effect/ai-docs/src/90_ui/`
+
+## License
+
+Copyright © 2026 Hafid HAFIDI.
+
+The source code of this repository is free software, under the
+[GNU Affero General Public License, version 3](./LICENSE) (`AGPL-3.0-only`).
+You may use, study, share and modify it. In return, whatever you distribute,
+and any modified version you run as a website for others, stays under the same
+license, with its source code offered to its users.
+
+The license covers the code, not what the site says or shows:
+
+- the articles (`src/articles/`) and the texts of the site (`src/content.ts`)
+  are their author's writing: all rights reserved;
+- the name and the brand hafeed.tech are not licensed;
+- the logos in `public/logos/` belong to their owners, and are shown here only
+  to name them;
+- the photos come from Wikimedia Commons, each under its own license, credited
+  on the site.
