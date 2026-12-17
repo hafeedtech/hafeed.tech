@@ -41,6 +41,16 @@ host.
 
 The other tasks: `pnpm test`, `pnpm typecheck`, `pnpm lint`, `pnpm format`.
 
+## Agents
+
+A change is delivered by a pipeline of agents: a test-first implementer, a
+dependency updater, design, test and security reviewers, a refuter that tries
+to prove their findings wrong, and a deliverer. They are written once, in
+`.rulesync/`, and `pnpm agents` generates what each coding tool reads
+([rulesync](https://github.com/dyoshikawa/rulesync)). `pnpm agents:check`
+says whether the generated files still follow their sources. See the Agents
+section of `AGENTS.md`.
+
 ## Deployments and hydration
 
 There is no build id, and no environment variable to name a deployment: the

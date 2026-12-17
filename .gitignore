@@ -30,3 +30,6 @@ Thumbs.db
 
 # Claude Code worktrees
 .claude/worktrees/
+
+# rulesync: a local overlay of rulesync.jsonc
+rulesync.local.jsonc

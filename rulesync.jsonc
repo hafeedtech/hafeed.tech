@@ -1,0 +1,8 @@
+{
+  // One definition of the agents of this repository, for every coding tool:
+  // the sources are in .rulesync/, and `pnpm agents` writes what each tool
+  // reads. The rules are not generated: AGENTS.md is written by hand.
+  "targets": ["claudecode", "codexcli"],
+  "features": ["subagents", "skills", "mcp"],
+  "delete": true,
+}
