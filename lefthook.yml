@@ -1,3 +1,26 @@
+# The agents are written once, in .rulesync/, and generated for each coding
+# tool: a commit that touches either side must leave the two in step, and the
+# pipeline whole (.rulesync/pipeline.test.mjs). The script first refuses a
+# commit that leaves a file of these paths unstaged or untracked: it reads the
+# same paths, kept equal to this `glob` by a test. This file and the script
+# are among them, so that a commit cannot hold one without the other. The
+# script is started by `run`, not by `script`: lefthook does not apply a
+# `glob` to a `script`, and the job would hold every commit.
+pre-commit:
+  jobs:
+    - name: agents
+      glob:
+        - '.rulesync/**'
+        - '.claude/agents/**'
+        - '.claude/skills/**'
+        - '.codex/**'
+        - '.agents/**'
+        - '.mcp.json'
+        - 'rulesync.jsonc'
+        - 'lefthook.yml'
+        - '.lefthook/pre-commit/**'
+      run: sh .lefthook/pre-commit/agents.sh
+
 commit-msg:
   jobs:
     - name: committed

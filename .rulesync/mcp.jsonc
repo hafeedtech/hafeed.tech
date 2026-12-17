@@ -1,0 +1,6 @@
+{
+  // The DevTools of Effect UI, served by `pnpm dev` only (see AGENTS.md).
+  "mcpServers": {
+    "effect-ui": { "type": "http", "url": "http://127.0.0.1:4774/mcp" },
+  },
+}
