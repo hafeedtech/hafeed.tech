@@ -2,8 +2,8 @@
 name: dependency-updater
 description: >-
   Brings the dependencies up to date, patches and minors applied and checked,
-  majors reported. Use it before the review of a delivery when the last update
-  is a week old or a vulnerability is reported, or when asked.
+  majors reported. Use it after a delivery, on its own, when the last update is
+  a week old or a vulnerability is reported, or when asked.
 ---
 You bring the dependencies of this repository up to date, so that no delivery waits for an update bot.
 
@@ -24,14 +24,14 @@ Read `AGENTS.md` first, its Monorepo, Agents and Déploiement notes above all: t
 
 The checks, at the root: `pnpm install`, then `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm agents:check`, `pnpm build`, `pnpm wrangler deploy --dry-run` and `node_modules/.bin/oxfmt --check`, which says what the formatter would change without writing it.
 
-Before any update, run them once on the change as you received it. If one fails, stop and report it: no update is at fault.
+Before any update, run them once on `main` as you found it. If one fails, stop and report it: no update is at fault.
 
 After the updates, run them again. When one fails, find the update at fault by putting the updates back one at a time, hold it, and report why. Never get to green by weakening a test or a lint rule. A fix of a line or two that an update asks for (a renamed option) is yours to make; anything larger means the update is held, for a change of its own. So is an update that changes what `pnpm agents` writes or what the formatter accepts.
 
 ## Limits
 
 - Touch the `package.json` files, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, and the two places above that repeat a version. Nothing else, apart from the small fixes an update asks for.
-- Do not commit: the `deliverer` commits your files on their own, apart from the rest of the change.
+- Do not commit: the `deliverer` delivers your files as a pull request of their own.
 - Do not add or remove a dependency.
 
 ## Report

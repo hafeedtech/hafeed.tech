@@ -141,6 +141,56 @@ test('the push hook checks what is pushed, not what the remote has', async t => 
     assert.equal(result.status, 0, result.stderr)
   })
 
+  // A pull request is squashed on the host: `main` gains a commit that the host
+  // made and signed, with its own name as committer. A branch rebased onto it
+  // and pushed again holds that commit, which is not the pusher's to answer for.
+  await t.test('a branch rebased onto a commit the host made on main', t => {
+    const { git, vouch, commit, unsigned, push, published } = pushHookIn(t)
+    vouch()
+    commit('feat: start')
+    published('main')
+    git('switch', '--quiet', '--create', 'feat/next')
+    commit('feat: a signed change')
+    assert.equal(push('feat/next').status, 0)
+    git('switch', '--quiet', 'main')
+    git(
+      ...['-c', 'user.name=GitHub', '-c', 'user.email=noreply@github.com'],
+      ...['commit', '--quiet', '--allow-empty', '--no-gpg-sign'],
+      ...['--author', `Someone <${SIGNER}>`, '-m', 'feat: squashed there (#1)'],
+    )
+    published('main')
+    git('switch', '--quiet', 'feat/next')
+    git('-c', 'commit.gpgsign=true', 'rebase', '--quiet', 'main')
+    const result = push('--force-with-lease', 'feat/next')
+    assert.equal(result.status, 0, result.stderr)
+    // What the pusher adds is still read.
+    const sha = unsigned('feat: a new change left unsigned')
+    const refused = push('feat/next')
+    assert.equal(refused.status, 1, refused.stderr)
+    assert.match(refused.stderr, new RegExp(`^commit ${sha} `, 'm'))
+    assert.equal(refused.stderr.match(/^commit /gm)?.length, 1, refused.stderr)
+  })
+
+  // Only `main` is left out: what another branch of the remote holds, even
+  // one whose name ends the same way, reached it without this check.
+  await t.test('a commit that another branch of the remote already has', t => {
+    const { git, vouch, commit, unsigned, push, published } = pushHookIn(t)
+    vouch()
+    commit('feat: start')
+    published('main')
+    git('switch', '--quiet', '--create', 'feat/next')
+    commit('feat: a signed change')
+    assert.equal(push('feat/next').status, 0)
+    git('switch', '--quiet', '--create', 'fix/main')
+    const sha = unsigned('feat: left unsigned on a branch')
+    published('fix/main')
+    git('switch', '--quiet', 'feat/next')
+    git('merge', '--quiet', '--ff-only', 'fix/main')
+    const result = push('feat/next')
+    assert.equal(result.status, 1, result.stderr)
+    assert.match(result.stderr, new RegExp(`^commit ${sha} `, 'm'))
+  })
+
   await t.test('an unsigned commit under a signed one', t => {
     const { commit, unsigned, push } = remoteWithAnUnsignedCommit(t)
     const sha = unsigned('feat: a new change left unsigned')
