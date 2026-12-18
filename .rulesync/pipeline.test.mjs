@@ -272,6 +272,9 @@ test('the deliverer has the host squash the pull request, once its checks are gr
     steps,
     /Its title and its description are the commit of `main`:.*Neither names an assistant, a model or its vendor\./,
   )
+  // The host cuts every line of the description at 72 characters when it
+  // writes the commit, and leaves the end of a longer one alone on a line.
+  assert.match(steps, /\blines of 72 characters at most\b/)
   // A branch behind `main` is rebased here, where commits are signed, and
   // what is pushed again is checked again.
   assert.match(
