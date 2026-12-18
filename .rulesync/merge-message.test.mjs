@@ -131,6 +131,10 @@ test('the workflow gives the code of a pull request nothing to take', () => {
   assert.doesNotMatch(workflow, /pull_request_target/)
   assert.match(workflow, /^permissions:\n  contents: read\n\n/m)
   assert.match(workflow, /persist-credentials: false/)
+  // On the host, moon compares what it runs with `main`: the checkout that
+  // an action makes by default has one commit and no `main`, and moon stops
+  // there ("ambiguous argument 'main'"), before any task.
+  assert.match(workflow, /^ +fetch-depth: 0$/m)
   // A title is text from outside: it reaches the script through the
   // environment, never written into a command.
   for (const line of workflow.split('\n')) {
