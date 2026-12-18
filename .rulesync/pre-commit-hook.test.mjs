@@ -146,6 +146,17 @@ test('a commit that touches the agents is checked, and no other', async t => {
     assert.match(result.stdout + result.stderr, /\?\? lefthook\.yml/)
   })
 
+  // The workflow runs this suite on the host, and the suite reads it.
+  await t.test('a commit of the workflow alone', t => {
+    const { unstage, lefthook } = hookIn(t, {
+      '.github/workflows/ci.yml': 'name: CI\n',
+    })
+    unstage('.rulesync', 'lefthook.yml', '.lefthook')
+    const result = lefthook()
+    assert.equal(result.status, 1, result.stdout + result.stderr)
+    assert.match(result.stdout + result.stderr, /\?\? lefthook\.yml/)
+  })
+
   await t.test('a commit of the script, its job left untracked', t => {
     const { unstage, lefthook } = hookIn(t, { 'package.json': '{}\n' })
     unstage('.rulesync', 'lefthook.yml')

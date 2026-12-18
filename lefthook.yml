@@ -20,6 +20,7 @@ pre-commit:
         - 'rulesync.jsonc'
         - 'lefthook.yml'
         - '.lefthook/**'
+        - '.github/**'
       run: sh .lefthook/pre-commit/agents.sh
 
 commit-msg:
@@ -48,9 +49,8 @@ pre-push:
       use_stdin: true
 
 # A merged branch is deleted, here and on the remote: after a pull, and after
-# a branch switch. A branch is merged here and pushed (AGENTS.md, Branches):
-# "Automatically delete head branches", on GitHub, is not to be counted on for
-# a pull request it did not merge itself.
+# a branch switch. The host squashes a pull request and deletes its branch
+# (AGENTS.md, Branches): this deletes the local one.
 post-merge:
   jobs:
     - name: delete-merged-branches

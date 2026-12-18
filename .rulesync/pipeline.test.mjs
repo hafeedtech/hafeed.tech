@@ -15,9 +15,9 @@ const sources = join(root, '.rulesync')
 // In the order the pipeline calls them.
 const AGENTS = [
   'tdd-implementer',
-  'dependency-updater',
   'reviewer',
   'deliverer',
+  'dependency-updater',
 ]
 
 // The site is a portfolio, and the pipeline is sized for it: a definition that
@@ -144,7 +144,7 @@ test('the pipeline calls every agent, in order', () => {
     order.every(index => index >= 0),
     `the pipeline names ${AGENTS.filter((_, index) => (order[index] ?? -1) < 0).join(', ') || 'every agent'}`,
   )
-  // The dependency update comes before the review, to be reviewed with the rest.
+  // The dependency update is a delivery of its own, after the change.
   assert.deepEqual(
     order,
     order.toSorted((a, b) => a - b),
@@ -165,6 +165,11 @@ test('the pipeline is sized for the site', () => {
   assert.match(
     stages,
     /\*\*Update the dependencies\*\*, when it is due:.*\bseven days\b.*`pnpm audit`/,
+  )
+  // A pull request is one commit of `main`: the update has its own.
+  assert.match(
+    stages,
+    /a delivery of its own\b.*`dependency-updater`.*`reviewer`.*`deliverer`.*`build: update the dependencies`/,
   )
   for (const [name, most] of Object.entries(WORDS_AT_MOST)) {
     const count = words(parse(agentSource(name)).body)
@@ -231,93 +236,80 @@ test('the reviewer reports what it could show, in the form the deliverer reads',
   assert.match(gate, /^- No `blocking` finding is left `unproved`\.$/m)
 })
 
-test('the deliverer sees each check pass itself before it delivers', () => {
-  const gate = section(
-    parse(agentSource('deliverer')).body,
-    'Before anything: is it ready?',
+// The checks of a delivery run on the host, for every pull request, and the
+// rule of `main` waits for them: the deliverer does not run them twice.
+test('the deliverer leaves the checks to the host, and waits for them', () => {
+  const { body } = parse(agentSource('deliverer'))
+  assert.match(
+    section(body, 'Before anything: is it ready?'),
+    /The checks run on the host\b.*`\.github\/workflows\/ci\.yml`.*you do not run them here/,
   )
-  const checks = gate.split('\n').find(line => /run by you, now/.test(line))
-  assert.ok(checks, 'the deliverer runs the checks itself')
-  for (const check of [
-    '`pnpm lint`',
-    '`pnpm typecheck`',
-    '`pnpm test`',
-    '`pnpm agents:check`',
-    '`pnpm build`',
-    '`pnpm wrangler deploy --dry-run`',
-    // The format check that does not write: `pnpm format` would fix the files.
-    '`node_modules/.bin/oxfmt --check`',
-  ]) {
-    assert.ok(checks.includes(check), `the deliverer runs ${check}`)
-  }
+  const steps = section(body, 'Steps')
+  assert.match(steps, /`gh pr checks <number> --watch`/)
+  assert.match(steps, /A red check stops the delivery\b/)
 })
 
-// The host cannot sign for the person: a rebase made there puts unsigned
-// commits on `main`, and a squash or a merge commit one that the host signed.
-// So `main` is moved forward here, to the very commits of the branch, and
-// pushed.
-test('the deliverer merges by a fast-forward made here, never on the host', () => {
+// The host squashes a pull request into one commit of `main`, which it signs:
+// one commit a change, a history in a line, and no merge to make by hand.
+test('the deliverer has the host squash the pull request, once its checks are green', () => {
   const { body } = parse(agentSource('deliverer'))
   const steps = section(body, 'Steps')
-  const merge = [
-    '`git pull --ff-only`',
-    '`git merge --ff-only <branch>`',
-    '`git push origin main`',
+  const order = [
+    '`gh pr create`',
+    '`gh pr merge <number> --squash --auto`',
   ].map(command => steps.indexOf(command))
   assert.ok(
-    merge.every(index => index >= 0),
-    'the merge is a fast-forward, pushed',
+    order.every(index => index >= 0),
+    'a pull request, then its squash',
   )
   assert.deepEqual(
-    merge,
-    merge.toSorted((a, b) => a - b),
+    order,
+    order.toSorted((a, b) => a - b),
   )
-  assert.doesNotMatch(steps, /gh pr merge/)
-  // What the rule on signatures stops is the rebase of the host. A squash or a
-  // merge commit would pass it, signed by the host: a setting forbids those.
+  assert.doesNotMatch(steps, /git push origin main|git merge --ff-only/)
+  // What the host writes on `main` is what the pull request says.
   assert.match(
     steps,
-    /when it rebases, it writes new commits that it cannot sign for the person, and the rule of `main` on signatures \(`required_signatures`\) refuses them\./,
+    /Its title and its description are the commit of `main`:.*Neither names an assistant, a model or its vendor\./,
+  )
+  // A branch behind `main` is rebased here, where commits are signed, and
+  // what is pushed again is checked again.
+  assert.match(
+    steps,
+    /`git rebase origin\/main`, then step 3, then `git push --force-with-lease`/,
   )
   assert.match(
     steps,
-    /A squash or a merge commit made there would be signed by the host itself and pass that rule\b.*`allow_squash_merge`.*`allow_merge_commit`/,
-  )
-  // The rule of `main` on the host has the last word. Local `main` goes back
-  // first, or it stays ahead and the next merge is not a fast-forward.
-  assert.match(
-    steps,
-    /If the host refuses that push, put `main` back where it was \(`git reset --keep <where main was>`, never `--hard`\), then stop and report what it answered: never force it, and never fall back on a merge made there\./,
-  )
-  // A `main` that moved: the branch is rebased here, where commits are signed.
-  // What is pushed again is checked again: the gate, then the signatures.
-  assert.match(
-    steps,
-    /`git rebase origin\/main`.*signed again.*checks of the gate again, then step 3, then `git push --force-with-lease`/,
+    /Never with the button of the host or `gh pr update-branch`:/,
   )
   // A conflict is not the deliverer's to resolve: nobody reviewed the result.
   assert.match(
     steps,
     /If the rebase stops on a conflict, `git rebase --abort`, then stop and report\b.*\bnever resolve it yourself/,
   )
-  // The host marks the pull request merged, and may leave its branch behind.
-  assert.match(steps, /`gh pr view <number> --json state`.*`MERGED`/)
   assert.match(
     steps,
-    /If it still answers `OPEN` after a minute, stop and report: do not close it, and do not merge it on the host\./,
+    /If the host refuses the merge, stop and report what it answered: never force it \(`--admin`\), and never by another method\./,
+  )
+  assert.match(
+    steps,
+    /`gh pr view <number> --json state,mergeCommit`.*`MERGED`/,
   )
   assert.match(steps, /`git push origin --delete <branch>`/)
 
   const never = section(body, 'What never happens')
-  assert.match(never, /^- A merge made by the host\b.*`gh pr merge`/m)
+  assert.match(
+    never,
+    /^- A merge other than the squash of a pull request by the host\b.*\bno push to `main`/m,
+  )
   // A branch may be pushed again by force, in one case only.
   assert.match(
     never,
-    /^- A forced push to `main`\. A branch is pushed again with `--force-with-lease`, and only after the rebase of step 6\.$/m,
+    /^- A forced push to `main`\. A branch is pushed again with `--force-with-lease`, and only after the rebase of step 5\.$/m,
   )
   assert.match(
     never,
-    /^- A push to `main` other than the fast-forward of a branch whose pull request is open and whose commits are all signed\.$/m,
+    /^- A merge that the checks did not let through\b.*`--admin`/m,
   )
   // The host is the judge of a signature: the judge is not to be changed.
   assert.match(
@@ -329,21 +321,25 @@ test('the deliverer merges by a fast-forward made here, never on the host', () =
 test('the deliverer checks every signature, and never commits unsigned', () => {
   const { body } = parse(agentSource('deliverer'))
   const steps = section(body, 'Steps')
-  // Before anything is pushed, then on what `main` gained.
+  // Before anything is pushed: the commits of the branch, signed here.
   const before = steps.indexOf("`git log --format='%h %G?' origin/main..HEAD`")
-  const again = steps.search(
-    /`git log --format='%h %G\?' <[^>`]+>\.\.origin\/main`/,
-  )
   assert.ok(before >= 0, 'the signatures are checked before the push')
   assert.ok(before < steps.indexOf('**Push**'))
-  assert.ok(again > steps.indexOf('`git push origin main`'))
-  // `G` and nothing else: the hook lets `U` out, the deliverer does not.
   assert.match(
     steps,
     /each must end in `G`, a good signature\. Any other letter stops the delivery\./,
   )
-  assert.match(steps, /every line ending in `G`;$/m)
   assert.match(steps, /If git cannot sign\b.*\bstop and report/)
+  // After the merge: the commit of `main`, signed by the host, which alone
+  // can say so, and its message, which the host wrote.
+  assert.match(
+    steps,
+    /`gh api "repos\/\{owner\}\/\{repo\}\/commits\/<sha>" --jq \.commit\.verification\.verified` answers `true`/,
+  )
+  assert.match(
+    steps,
+    /`git log -1 --format=%B`.*`Co-authored-by`.*\breport it at once\b/,
+  )
 
   const never = section(body, 'What never happens')
   assert.match(
@@ -352,12 +348,12 @@ test('the deliverer checks every signature, and never commits unsigned', () => {
   )
 })
 
-test('the deliverer knows the two cases its steps did not cover', () => {
-  const steps = section(parse(agentSource('deliverer')).body, 'Steps')
-  // A `package.json` or a lockfile that the change and the update share.
-  assert.match(steps, /do not split/)
-  // A change to the notes, the hooks or the agents shows nothing on the site.
-  assert.match(steps, /alters no served file/)
+test('the deliverer knows the change that shows nothing on the site', () => {
+  // A change to the notes, the hooks or the agents shows nothing there.
+  assert.match(
+    section(parse(agentSource('deliverer')).body, 'Steps'),
+    /alters no served file/,
+  )
 })
 
 test('an agent that can break a check runs it', () => {
@@ -459,10 +455,10 @@ test('the pipeline stops on a site that lacks what it should show', () => {
   )
 })
 
-test('the pipeline stops on a commit that cannot be signed or pushed', () => {
+test('the pipeline stops on a commit that cannot be signed or merged', () => {
   assert.match(
     section(parse(pipelineSource).body, 'When you stop and ask'),
-    /^- The deliverer reports\b.*\ba commit cannot be signed\b.*\bthe host refused the push to `main`/m,
+    /^- The deliverer reports\b.*\ba commit cannot be signed\b.*\ba check of the pull request is red\b.*\bthe host refused the merge\b/m,
   )
 })
 

@@ -1,0 +1,94 @@
+# The checks of a pull request, and of what lands on `main` (AGENTS.md,
+# Branches). The rule of `main` waits for the job `ci`, then the host squashes
+# the pull request into one commit: its title and its description are the
+# message of that commit, so they are checked here as a hook checks a commit.
+#
+# A pull request can come from anyone: the job has a token that only reads,
+# no secret, and never the rights of `main` (the event that would give them
+# to the code of a pull request is not used, and a test says so).
+name: CI
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # The same as the dev container (.devcontainer/Dockerfile, tested).
+      COMMITTED_VERSION: 1.1.12
+      COMMITTED_SHA256: 9a860b0a557bc842df663ce923213ff36f077ae2783f8db3123738823279387f
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The whole history, with `main`: moon compares what it runs with
+          # it, and stops on the single commit a checkout fetches by default.
+          fetch-depth: 0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install committed
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/committed.tar.gz" \
+            "https://github.com/crate-ci/committed/releases/download/v${COMMITTED_VERSION}/committed-v${COMMITTED_VERSION}-x86_64-unknown-linux-musl.tar.gz"
+          echo "${COMMITTED_SHA256}  $RUNNER_TEMP/committed.tar.gz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/bin"
+          tar -xzf "$RUNNER_TEMP/committed.tar.gz" -C "$RUNNER_TEMP/bin" ./committed
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: The commit this pull request becomes
+        if: github.event_name == 'pull_request'
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          printf '%s\n\n%s\n' "$PR_TITLE" "$PR_BODY" > "$RUNNER_TEMP/message"
+          sh .github/scripts/check-merge-message.sh "$RUNNER_TEMP/message"
+
+      - name: Every commit of the pull request is signed and verified
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          unverified=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/commits" --paginate --jq '.[] | select(.commit.verification.verified | not) | "\(.sha[0:7]) \(.commit.verification.reason)"')
+          if [ -n "$unverified" ]; then
+            echo 'error: these commits are not signed with a key the host verifies:' >&2
+            printf '%s\n' "$unverified" | sed 's/^/  /' >&2
+            exit 1
+          fi
+
+      # Nothing can be refused any more: a red run here says to look at `main`.
+      - name: The commit that landed on main
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git log -1 --format=%B > "$RUNNER_TEMP/message"
+          sh .github/scripts/check-merge-message.sh "$RUNNER_TEMP/message"
+          verified=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA" --jq .commit.verification.verified)
+          [ "$verified" = true ] || { echo "error: $GITHUB_SHA is not signed and verified." >&2; exit 1; }
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm agents:check
+      - run: pnpm build
+      - run: pnpm wrangler deploy --dry-run
+      - run: node_modules/.bin/oxfmt --check
