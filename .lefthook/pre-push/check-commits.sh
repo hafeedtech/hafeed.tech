@@ -87,9 +87,15 @@ while read -r local_ref local_sha remote_ref remote_sha; do
   fi
 
   # New on the remote: every commit no remote has yet. Otherwise what the
-  # remote ref lacks, if its tip is known here.
+  # remote ref lacks, if its tip is known here, without what `main` has there:
+  # the host squashes a pull request into a commit of its own, which it signs
+  # and which a branch rebased onto `main` carries. Its rule on `main` let it in.
   if [ "$remote_sha" != "$zero" ] && git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
-    commits=$(git rev-list "$remote_sha..$local_sha")
+    # Named one by one: in `--remotes='*/main'` the star crosses a slash, and
+    # a branch named `fix/main` would be left out with them.
+    # shellcheck disable=SC2046
+    commits=$(git rev-list "$remote_sha..$local_sha" --not \
+      $(git for-each-ref --format='%(refname)' 'refs/remotes/*/main'))
   else
     commits=$(git rev-list "$local_sha" --not --remotes)
   fi

@@ -13,7 +13,7 @@
 cd "$(git rev-parse --show-toplevel)" || exit 1
 
 # The same paths as the `glob` of the job (lefthook.yml).
-paths='.rulesync .claude/agents .claude/skills .codex .agents .mcp.json rulesync.jsonc lefthook.yml .lefthook'
+paths='.rulesync .claude/agents .claude/skills .codex .agents .mcp.json rulesync.jsonc lefthook.yml .lefthook .github'
 
 # One line per file, two letters then its path: the second letter is a space
 # when the index holds the file as it is in the working tree.
