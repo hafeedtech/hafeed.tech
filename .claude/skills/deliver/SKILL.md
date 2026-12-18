@@ -37,7 +37,7 @@ This order is for a change that the person wrote, or that stage 1 wrote for them
 - The implementer cannot get to green, or the dependency update cannot be made to pass and holding it is not enough.
 - A `blocking` finding is UNDECIDED.
 - Two rounds of fixes did not clear the confirmed findings.
-- The deliverer reports that a precondition does not hold, or that the site does not show a change it should show.
+- The deliverer reports that a precondition does not hold, that a commit cannot be signed, that the host refused the push to `main`, or that the site does not show a change it should show.
 
 Stopping is part of the work, not a failure of it. Say where the pipeline stands, what is done, and what you need.
 

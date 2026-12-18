@@ -3,9 +3,10 @@
 # pipeline whole (.rulesync/pipeline.test.mjs). The script first refuses a
 # commit that leaves a file of these paths unstaged or untracked: it reads the
 # same paths, kept equal to this `glob` by a test. This file and the script
-# are among them, so that a commit cannot hold one without the other. The
-# script is started by `run`, not by `script`: lefthook does not apply a
-# `glob` to a `script`, and the job would hold every commit.
+# are among them, so that a commit cannot hold one without the other, and so
+# are the scripts of the other hooks: that suite also tests what a push lets
+# out. The script is started by `run`, not by `script`: lefthook does not
+# apply a `glob` to a `script`, and the job would hold every commit.
 pre-commit:
   jobs:
     - name: agents
@@ -18,7 +19,7 @@ pre-commit:
         - '.mcp.json'
         - 'rulesync.jsonc'
         - 'lefthook.yml'
-        - '.lefthook/pre-commit/**'
+        - '.lefthook/**'
       run: sh .lefthook/pre-commit/agents.sh
 
 commit-msg:
@@ -38,7 +39,7 @@ commit-msg:
       runner: sh
 
 # The same checks on everything about to be pushed: a commit made with
-# `--no-verify` does not get out.
+# `--no-verify` does not get out. Nor does a commit that is not signed.
 pre-push:
   jobs:
     - name: check-commits
@@ -47,9 +48,9 @@ pre-push:
       use_stdin: true
 
 # A merged branch is deleted, here and on the remote: after a pull, and after
-# a branch switch (which covers a branch merged here and pushed without a pull
-# request). On GitHub, "Automatically delete head branches" does the same when
-# a pull request is merged.
+# a branch switch. A branch is merged here and pushed (AGENTS.md, Branches):
+# "Automatically delete head branches", on GitHub, is not to be counted on for
+# a pull request it did not merge itself.
 post-merge:
   jobs:
     - name: delete-merged-branches

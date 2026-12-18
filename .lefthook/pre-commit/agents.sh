@@ -7,12 +7,13 @@
 # changed or deleted and not staged, or a file that is not tracked. Without
 # that, a commit of a source alone passes, its generated files left behind.
 # The job (lefthook.yml) and this script are among those paths: a commit that
-# held one without the other would leave a hook that cannot run.
+# held one without the other would leave a hook that cannot run. So are the
+# scripts of the other hooks: the same suite tests what a push lets out.
 
 cd "$(git rev-parse --show-toplevel)" || exit 1
 
 # The same paths as the `glob` of the job (lefthook.yml).
-paths='.rulesync .claude/agents .claude/skills .codex .agents .mcp.json rulesync.jsonc lefthook.yml .lefthook/pre-commit'
+paths='.rulesync .claude/agents .claude/skills .codex .agents .mcp.json rulesync.jsonc lefthook.yml .lefthook'
 
 # One line per file, two letters then its path: the second letter is a space
 # when the index holds the file as it is in the working tree.
