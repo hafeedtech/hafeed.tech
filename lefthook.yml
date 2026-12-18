@@ -1,6 +1,6 @@
 # The agents are written once, in .rulesync/, and generated for each coding
 # tool: a commit that touches either side must leave the two in step, and the
-# pipeline whole (.rulesync/pipeline.test.mjs). The script first refuses a
+# pipeline whole (.rulesync/*.test.mjs). The script first refuses a
 # commit that leaves a file of these paths unstaged or untracked: it reads the
 # same paths, kept equal to this `glob` by a test. This file and the script
 # are among them, so that a commit cannot hold one without the other, and so

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Checks that the files generated for each coding tool follow their sources
-# (.rulesync/), and that the pipeline is whole (.rulesync/pipeline.test.mjs).
+# (.rulesync/), and that the pipeline is whole (.rulesync/*.test.mjs).
 #
 # The check reads the working tree, and a commit takes the index. So the
 # commit is refused while the two differ under the paths of the agents: a file

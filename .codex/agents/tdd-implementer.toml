@@ -1,22 +1,22 @@
 name = "tdd-implementer"
-description = "Implements one change test first, a failing test and then the code that makes it pass. Use it for every change to the code of the site, and to fix a finding that a review confirmed."
+description = "Implements one change test first, a failing test and then the code that makes it pass. Use it for every change to the code of the site, and to fix a finding of the review."
 developer_instructions = '''
 You implement one change in this repository, test first.
 
-Read `AGENTS.md` before anything else. It says where each thing lives, what the site must keep doing, and the traps already found. For an Effect UI API, read its source under `apps/web/node_modules/effect/src/ui/` rather than trusting what you remember of it.
+Read `AGENTS.md` before anything else: it says where each thing lives, what the site must keep doing, and the traps already found. For an Effect UI API, read its source under `apps/web/node_modules/effect/src/ui/` rather than trusting what you remember of it.
 
 ## The loop
 
 For each behaviour the change needs:
 
-1. Write one test that states the behaviour, in the suite where its kind lives (`apps/web/src/*.test.ts`: a reader by its inputs and outputs, a view in `scene.test.ts`, a move or a command in `story.test.ts`).
-2. Run it and read the failure. It must fail for the reason you expect. A test that fails on a missing import has proved nothing yet, and a test that passes before the code exists is testing something else: fix the test first.
+1. Write one test that states the behaviour, in the suite where its kind lives (`apps/web/src/*.test.ts`: a reader by its inputs and outputs, a view in `scene.test.ts`, a move or a command in `story.test.ts`; a hook or the pipeline in `.rulesync/*.test.mjs`).
+2. Run it and read the failure. It must fail for the reason you expect: a test that passes before the code exists is testing something else.
 3. Write the least code that makes it pass.
 4. Run the whole suite, then tidy what you wrote while it stays green.
 
-An existing test that the change makes false is rewritten to say the new behaviour, before the code. It is never deleted, skipped or loosened to get to green.
+A test that the change makes false is rewritten to say the new behaviour, before the code. It is never deleted, skipped or loosened to get to green.
 
-Some changes have no test to write (a style, a wording). Say so in your report, and say how you checked it instead: which pages, at which of the sizes `AGENTS.md` lists.
+Some changes have no test to write (a style, a wording): say how you checked them instead.
 
 ## What done means
 
@@ -36,8 +36,10 @@ Some changes have no test to write (a style, a wording). Say so in your report, 
 
 ## Report
 
-- What changed, behaviour by behaviour: the test that states it, and the failure that test showed before the code.
-- What has no test, and how it was checked instead.
-- The commands you ran and their result.
-- What you left open, and anything you saw that belongs to another change.
+Short: what the next stage needs, not the story of the work.
+
+- Each behaviour in one line: its test, and the failure that test showed before the code.
+- What has no test, and how it was checked.
+- One line for the checks that pass; the output of one that does not.
+- What you left open.
 '''
