@@ -19,7 +19,7 @@
   "devDependencies": {
     "@moonrepo/cli": "2.6.10",
     "lefthook": "^2.3.3",
-    "oxfmt": "^0.82.0",
+    "oxfmt": "^0.83.0",
     "rulesync": "50.0.0",
     "wrangler": "^4.173.1"
   }
