@@ -1,6 +1,6 @@
-import { Option } from 'effect'
+import { Option, Schema } from 'effect'
 
-import { describe, expect, test } from '@effect/vitest'
+import { describe, expect, it, test } from '@effect/vitest'
 
 import { FONT_STYLESHEETS } from './fonts'
 import {
@@ -662,4 +662,117 @@ describe('the font of the formulas', () => {
       true,
     )
   })
+})
+
+describe('properties of the reader', () => {
+  // Pieces of formulas, in any order: most of what they make is wrong.
+  const Piece = Schema.Union([
+    Schema.Literals([
+      '{',
+      '}',
+      '^',
+      '_',
+      '&',
+      '\\',
+      '\\\\',
+      '\\frac',
+      '\\sqrt',
+      '\\sqrt[',
+      '\\sum',
+      '\\int',
+      '\\lim',
+      '\\underset',
+      '\\left(',
+      '\\left',
+      '\\right)',
+      '\\right',
+      '\\text{',
+      '\\mathbb{R}',
+      '\\begin{cases}',
+      '\\begin{aligned}',
+      '\\end{cases}',
+      '\\zeta',
+      'x',
+      '3.14',
+      '+',
+      '(',
+      ' ',
+    ]),
+    Schema.String,
+  ])
+
+  it.prop(
+    'any source is read to its end, and has a name without hair spaces',
+    [Schema.Array(Piece), Schema.Boolean],
+    ([pieces, isDisplay]) => {
+      const nodes = parseMath(pieces.join(''), isDisplay)
+      const name = mathText(nodes)
+
+      expect(name).toBe(name.trim())
+      expect(name).not.toContain(HAIR)
+      expect(mathErrors(nodes)).not.toContain('')
+    },
+  )
+
+  // Names no table holds, those that every JavaScript object has included.
+  const UnknownCommand = Schema.Literals([
+    'nope',
+    'constructor',
+    'hasOwnProperty',
+    'isPrototypeOf',
+    'propertyIsEnumerable',
+    'toLocaleString',
+    'toString',
+    'valueOf',
+  ])
+
+  const Wrapper = Schema.Literals([
+    'x^{@}',
+    'x_{@}',
+    '\\frac{@}{2}',
+    '\\frac{1}{@}',
+    '\\binom{n}{@}',
+    '\\sqrt{@}',
+    '\\overline{@}',
+    '\\underset{@}{\\sim}',
+    '\\sum_{@}^{n} x',
+    '\\left( @ \\right)',
+    '\\begin{cases} 1 & @ \\\\ 2 \\end{cases}',
+    '\\begin{aligned} x &= @ \\end{aligned}',
+  ])
+
+  it.prop(
+    'an unknown command is reported, however deep it is',
+    [UnknownCommand, Schema.Array(Wrapper), Schema.Boolean],
+    ([command, wrappers, isDisplay]) => {
+      const source = wrappers.reduce<string>(
+        (inner, wrapper) => wrapper.replace('@', () => inner),
+        `\\${command}`,
+      )
+
+      expect(mathErrors(parseMath(source, isDisplay))).toEqual([`\\${command}`])
+    },
+  )
+
+  it.prop(
+    'an unknown double-struck letter is reported',
+    [UnknownCommand],
+    ([letter]) => {
+      expect(mathErrors(inline(`\\mathbb{${letter}}`))).toEqual(['\\mathbb'])
+    },
+  )
+
+  const Digits = Schema.Int.check(
+    Schema.isBetween({ minimum: 0, maximum: 99_999 }),
+  )
+
+  it.prop(
+    'a number has one shape, with a decimal comma or a decimal point',
+    [Digits, Digits],
+    ([whole, decimals]) => {
+      expect(mathShape(inline(`${whole}{,}${decimals}`))).toEqual(
+        mathShape(inline(`${whole}.${decimals}`)),
+      )
+    },
+  )
 })

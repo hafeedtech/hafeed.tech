@@ -11,6 +11,7 @@ import { IDENTITY, type Language, TECHNOLOGIES, localize } from './content'
 import { ALL_POSITIONS, llmsTxt, pageMarkdown, pagePath } from './markdown'
 import { ALL_PATHS } from './route'
 import { robotsTxt } from './seo'
+import { entryOf } from './table'
 
 // SESSION
 
@@ -315,7 +316,7 @@ const COMMANDS: Readonly<Record<string, CommandSpec>> = {
         Array.head(args),
         Option.flatMap(name =>
           Option.map(
-            Option.fromNullishOr(COMMANDS[name]),
+            Option.fromNullishOr(entryOf(COMMANDS, name)),
             spec => `${name} — ${spec.summary(language)}`,
           ),
         ),
@@ -817,8 +818,8 @@ export const runCommand = (
       effect: NONE,
     }
   }
-  const name = ALIASES[rawName] ?? rawName
-  const spec = COMMANDS[name]
+  const name = entryOf(ALIASES, rawName) ?? rawName
+  const spec = entryOf(COMMANDS, name)
   const fs = buildFileSystem(language)
   const result: Result =
     spec === undefined
