@@ -702,7 +702,7 @@ describe('properties of the reader', () => {
   ])
 
   it.prop(
-    'any source is read to its end, and has a name without hair spaces',
+    'any source has a name without hair spaces, and no empty error',
     [Schema.Array(Piece), Schema.Boolean],
     ([pieces, isDisplay]) => {
       const nodes = parseMath(pieces.join(''), isDisplay)
@@ -711,6 +711,39 @@ describe('properties of the reader', () => {
       expect(name).toBe(name.trim())
       expect(name).not.toContain(HAIR)
       expect(mathErrors(nodes)).not.toContain('')
+    },
+  )
+
+  const WellFormed = Schema.Literals([
+    'x',
+    '3.14',
+    '+',
+    'x^{2}',
+    '\\zeta(s)',
+    '\\frac{1}{2}',
+    '\\sqrt{x}',
+    '\\sum_{n=1}^{N} n',
+    '\\left( x \\right)',
+    '\\begin{cases} 1 & x \\\\ 2 \\end{cases}',
+  ])
+
+  it.prop(
+    'what follows an end that nothing opened is reported, as it is written',
+    [
+      Schema.Array(WellFormed),
+      Schema.Literals(['}', '&', '\\right', '\\\\', '\\end']),
+      Schema.String,
+      Schema.Boolean,
+    ],
+    ([formula, end, text, isDisplay]) => {
+      const read = formula.join(' ')
+      // The space keeps `\right` apart from a letter after it.
+      const unread = `${end} ${text}`
+
+      expect(mathErrors(parseMath(read, isDisplay))).toEqual([])
+      expect(mathErrors(parseMath(`${read} ${unread}`, isDisplay))).toEqual([
+        unread,
+      ])
     },
   )
 
