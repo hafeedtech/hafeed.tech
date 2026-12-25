@@ -1,6 +1,6 @@
-import { Option } from 'effect'
+import { Option, Schema } from 'effect'
 
-import { describe, expect, test } from '@effect/vitest'
+import { describe, expect, it, test } from '@effect/vitest'
 
 import { FONT_STYLESHEETS } from './fonts'
 import {
@@ -662,4 +662,150 @@ describe('the font of the formulas', () => {
       true,
     )
   })
+})
+
+describe('properties of the reader', () => {
+  // Pieces of formulas, in any order: most of what they make is wrong.
+  const Piece = Schema.Union([
+    Schema.Literals([
+      '{',
+      '}',
+      '^',
+      '_',
+      '&',
+      '\\',
+      '\\\\',
+      '\\frac',
+      '\\sqrt',
+      '\\sqrt[',
+      '\\sum',
+      '\\int',
+      '\\lim',
+      '\\underset',
+      '\\left(',
+      '\\left',
+      '\\right)',
+      '\\right',
+      '\\text{',
+      '\\mathbb{R}',
+      '\\begin{cases}',
+      '\\begin{aligned}',
+      '\\end{cases}',
+      '\\zeta',
+      'x',
+      '3.14',
+      '+',
+      '(',
+      ' ',
+    ]),
+    Schema.String,
+  ])
+
+  it.prop(
+    'any source has a name without hair spaces, and no empty error',
+    [Schema.Array(Piece), Schema.Boolean],
+    ([pieces, isDisplay]) => {
+      const nodes = parseMath(pieces.join(''), isDisplay)
+      const name = mathText(nodes)
+
+      expect(name).toBe(name.trim())
+      expect(name).not.toContain(HAIR)
+      expect(mathErrors(nodes)).not.toContain('')
+    },
+  )
+
+  const WellFormed = Schema.Literals([
+    'x',
+    '3.14',
+    '+',
+    'x^{2}',
+    '\\zeta(s)',
+    '\\frac{1}{2}',
+    '\\sqrt{x}',
+    '\\sum_{n=1}^{N} n',
+    '\\left( x \\right)',
+    '\\begin{cases} 1 & x \\\\ 2 \\end{cases}',
+  ])
+
+  it.prop(
+    'what follows an end that nothing opened is reported, as it is written',
+    [
+      Schema.Array(WellFormed),
+      Schema.Literals(['}', '&', '\\right', '\\\\', '\\end']),
+      Schema.String,
+      Schema.Boolean,
+    ],
+    ([formula, end, text, isDisplay]) => {
+      const read = formula.join(' ')
+      // The space keeps `\right` apart from a letter after it.
+      const unread = `${end} ${text}`
+
+      expect(mathErrors(parseMath(read, isDisplay))).toEqual([])
+      expect(mathErrors(parseMath(`${read} ${unread}`, isDisplay))).toEqual([
+        unread,
+      ])
+    },
+  )
+
+  // Names no table holds, those that every JavaScript object has included.
+  const UnknownCommand = Schema.Literals([
+    'nope',
+    'constructor',
+    'hasOwnProperty',
+    'isPrototypeOf',
+    'propertyIsEnumerable',
+    'toLocaleString',
+    'toString',
+    'valueOf',
+  ])
+
+  const Wrapper = Schema.Literals([
+    'x^{@}',
+    'x_{@}',
+    '\\frac{@}{2}',
+    '\\frac{1}{@}',
+    '\\binom{n}{@}',
+    '\\sqrt{@}',
+    '\\overline{@}',
+    '\\underset{@}{\\sim}',
+    '\\sum_{@}^{n} x',
+    '\\left( @ \\right)',
+    '\\begin{cases} 1 & @ \\\\ 2 \\end{cases}',
+    '\\begin{aligned} x &= @ \\end{aligned}',
+  ])
+
+  it.prop(
+    'an unknown command is reported, however deep it is',
+    [UnknownCommand, Schema.Array(Wrapper), Schema.Boolean],
+    ([command, wrappers, isDisplay]) => {
+      const source = wrappers.reduce<string>(
+        (inner, wrapper) => wrapper.replace('@', () => inner),
+        `\\${command}`,
+      )
+
+      expect(mathErrors(parseMath(source, isDisplay))).toEqual([`\\${command}`])
+    },
+  )
+
+  it.prop(
+    'an unknown double-struck letter is reported',
+    [UnknownCommand],
+    ([letter]) => {
+      expect(mathErrors(inline(`\\mathbb{${letter}}`))).toEqual(['\\mathbb'])
+    },
+  )
+
+  const Digits = Schema.Int.check(
+    Schema.isBetween({ minimum: 0, maximum: 99_999 }),
+  )
+
+  it.prop(
+    'a number has one shape, with a decimal comma or a decimal point',
+    [Digits, Digits],
+    ([whole, decimals]) => {
+      expect(mathShape(inline(`${whole}{,}${decimals}`))).toEqual(
+        mathShape(inline(`${whole}.${decimals}`)),
+      )
+    },
+  )
 })

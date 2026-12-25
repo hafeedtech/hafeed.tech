@@ -27,6 +27,8 @@
 
 import { Array, Option, Order, pipe } from 'effect'
 
+import { entryOf } from './table'
+
 export type Delimiter =
   | 'paren-open'
   | 'paren-close'
@@ -789,19 +791,19 @@ const parseFraction = (
 
 const parseCommand = (reader: Reader, style: Style): Atom => {
   const name = readCommand(reader)
-  const italic = ITALIC_GREEK[name]
+  const italic = entryOf(ITALIC_GREEK, name)
   if (italic !== undefined) {
     return { class: 'ord', nodes: [{ _tag: 'Italic', text: italic }] }
   }
-  const symbol = SYMBOLS[name]
+  const symbol = entryOf(SYMBOLS, name)
   if (symbol !== undefined) {
     return textAtom(symbol[0], symbol[1])
   }
-  const space = SPACES[name]
+  const space = entryOf(SPACES, name)
   if (space !== undefined) {
     return { ...textAtom(space, 'ord'), isSpace: true }
   }
-  const bigOperator = BIG_OPERATORS[name]
+  const bigOperator = entryOf(BIG_OPERATORS, name)
   if (bigOperator !== undefined) {
     return {
       class: 'op',
@@ -813,7 +815,7 @@ const parseCommand = (reader: Reader, style: Style): Atom => {
       limits: 'symbol',
     }
   }
-  const integral = INTEGRALS[name]
+  const integral = entryOf(INTEGRALS, name)
   if (integral !== undefined) {
     return {
       class: 'op',
@@ -825,7 +827,7 @@ const parseCommand = (reader: Reader, style: Style): Atom => {
   if (Array.contains(FUNCTIONS, name)) {
     return textAtom(name, 'op')
   }
-  const limitWord = LIMIT_WORDS[name]
+  const limitWord = entryOf(LIMIT_WORDS, name)
   if (limitWord !== undefined) {
     return { ...textAtom(limitWord, 'op'), limits: 'word' }
   }
@@ -907,7 +909,7 @@ const parseCommand = (reader: Reader, style: Style): Atom => {
     case 'mathbb':
       return Option.match(
         Option.flatMap(readBraced(reader), letter =>
-          Option.fromNullishOr(DOUBLE_STRUCK[letter.trim()]),
+          Option.fromNullishOr(entryOf(DOUBLE_STRUCK, letter.trim())),
         ),
         {
           onNone: () => errorAtom('\\mathbb'),

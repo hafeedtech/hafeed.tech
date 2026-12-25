@@ -142,6 +142,9 @@ describe('expressions', () => {
       'x)',
       'x $ 2',
       'y',
+      // Every JavaScript object has it: no table of names holds it.
+      'constructor',
+      'constructor(x)',
     ]
     unreadable.forEach(source => {
       expect(Option.isNone(parseExpression(source)), source).toBe(true)
@@ -265,6 +268,11 @@ describe('plots', () => {
       parsePlot(['x: 0 1', 'y: 0 1', 'curve wavy: x', 'dots closed: (0, 0)'])
         .errors,
     ).toEqual(['curve wavy: x', 'dots closed: (0, 0)'])
+  })
+
+  test('an unknown instruction is an error, whatever its name', () => {
+    const lines = ['nope: 1', 'constructor: 1', 'constructor dashed: 1']
+    expect(parsePlot(lines).errors).toEqual(lines)
   })
 
   test('an axis without zero in its range draws no axis line', () => {

@@ -1913,6 +1913,25 @@ describe('terminal easter egg', () => {
     expect(complete({ ...fresh(), input: '  ca' }, 'fr').input).toBe('  cat ')
   })
 
+  // Names no table holds, but that every JavaScript object has.
+  const INHERITED = ['constructor', 'toString', 'valueOf', '__proto__']
+  const answer = (input: string) =>
+    run(fresh(), input).session.lines.slice(fresh().lines.length + 1)
+
+  test('man has no page for a name that every object inherits', () => {
+    INHERITED.forEach(name => {
+      expect(answer(`man ${name}`), name).toEqual(answer('man nope'))
+    })
+  })
+
+  test('a name that every object inherits is not a command', () => {
+    INHERITED.forEach(name => {
+      expect(answer(name), name).toEqual([
+        { kind: 'Error', text: `hsh: command not found: ${name}` },
+      ])
+    })
+  })
+
   it.effect('` opens and closes the terminal; Enter runs a command', () =>
     Effect.gen(function* () {
       const s = yield* storyOf(initialModel)

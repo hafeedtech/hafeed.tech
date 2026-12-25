@@ -34,6 +34,8 @@
 
 import { Array, Option, pipe } from 'effect'
 
+import { entryOf } from './table'
+
 // NUMBERS
 
 const LANCZOS = [
@@ -259,11 +261,11 @@ export const parseExpression = (source: string): Option.Option<Evaluate> => {
     if (token === 'x') {
       return x => x
     }
-    const constant = CONSTANTS[token]
+    const constant = entryOf(CONSTANTS, token)
     if (constant !== undefined) {
       return () => constant
     }
-    const call = FUNCTIONS[token]
+    const call = entryOf(FUNCTIONS, token)
     if (call !== undefined && tokens[position] === '(') {
       const argument = primary()
       return x => call(argument(x))
@@ -788,7 +790,7 @@ export const parsePlot = (lines: ReadonlyArray<string>): Plot => {
       return
     }
     const [, name = '', modifier = '', rest = ''] = match
-    if (!Array.contains(MODIFIERS[name] ?? [''], modifier)) {
+    if (!Array.contains(entryOf(MODIFIERS, name) ?? [''], modifier)) {
       errors.push(line)
       return
     }
