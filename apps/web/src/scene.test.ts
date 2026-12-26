@@ -74,6 +74,7 @@ const articleRow = (slug: string): number =>
 const GENERATIVE_AI = 'generative-ai-without-the-hype'
 const DOMAIN_DRIVEN_DESIGN = 'domain-driven-design-from-sticky-notes-to-code'
 const RIEMANN_HYPOTHESIS = 'from-the-factorial-to-the-riemann-hypothesis'
+const IRRATIONAL_NUMBERS = 'irrational-numbers-and-the-golden-ratio'
 
 describe('view', () => {
   it.effect('shows a theme toggle', () =>
@@ -203,13 +204,16 @@ describe('view', () => {
         ...initialModel,
         position: { column: 1, row: 2 },
       })
+      const panel = section(ROLES[1]!.title.fr)
       carouselsMounted(s)
-        .expect(text('02 / Accompagnement — 2 sur 4'))
+        .expect(Locator.inside(panel, text('02 / Accompagnement — 2 sur 4')))
         .toExist()
         .expect(text('02 / Accompagnement — 1 sur 4'))
         .toExist()
         // Only the counter of the bottom bar.
-        .expect(text('02 / 04'))
+        .expect(Locator.inside(panel, text('02 / 04')))
+        .toHaveCount(0)
+        .expect(Locator.and(Locator.className('bar-counter'), text('02 / 04')))
         .toHaveCount(1)
         .click(role('button', { name: /Switch to English/ }))
         .resolve(SaveLanguage, Component.noop)
@@ -475,12 +479,14 @@ describe('view', () => {
 
   it.effect('an article is numbered and leads to its neighbour', () =>
     Effect.gen(function* () {
+      const last = `${ARTICLES.length}`.padStart(2, '0')
+      const lastOfAll = `${last} / ${last}`
       const s = yield* sceneOf({
         ...initialModel,
         position: { column: ARTICLES_COLUMN, row: articleRow(GENERATIVE_AI) },
       })
       articleMounted(s)
-        .expect(text('03 / 03', { exact: false }))
+        .expect(text(lastOfAll, { exact: false }))
         .toExist()
         .expect(
           role('link', {
@@ -996,6 +1002,29 @@ describe('formulas', () => {
     }),
   )
 
+  // Its floors hang below one another: the view says so to the stylesheet.
+  it.effect('a continued fraction goes down floor by floor', () =>
+    Effect.gen(function* () {
+      const s = yield* sceneOf({
+        ...initialModel,
+        position: {
+          column: ARTICLES_COLUMN,
+          row: articleRow(IRRATIONAL_NUMBERS),
+        },
+      })
+      const golden = formula('φ = 1 + 1/(1 + 1/(1 + 1/(1 + ⋱)))')
+      const continued = Locator.and(
+        Locator.className('math-frac'),
+        Locator.attr('data-continued', ''),
+      )
+      articleMounted(s)
+        .expect(Locator.inside(golden, continued))
+        .toHaveCount(3)
+        .expect(Locator.className('math-error'))
+        .toHaveCount(0)
+    }),
+  )
+
   it.effect('no formula is shown as an error', () =>
     Effect.gen(function* () {
       const s = yield* sceneOf(riemannArticle)
@@ -1031,7 +1060,12 @@ describe('plots', () => {
     Effect.gen(function* () {
       const s = yield* sceneOf(riemannArticle)
       articleMounted(s)
-        .expect(plots)
+        .expect(
+          Locator.inside(
+            section('De la factorielle à l’hypothèse de Riemann'),
+            plots,
+          ),
+        )
         .toHaveCount(6)
         .expect(gammaPlot)
         .toHaveCount(1)

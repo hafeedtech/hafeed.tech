@@ -105,6 +105,10 @@ const riemannArticle = ARTICLES.find(
   article => article.slug === 'from-the-factorial-to-the-riemann-hypothesis',
 )!
 
+const irrationalArticle = ARTICLES.find(
+  article => article.slug === 'irrational-numbers-and-the-golden-ratio',
+)!
+
 const at = (column: number, row: number): Model => ({
   ...initialModel,
   position: { column, row },
@@ -260,6 +264,7 @@ describe('grid', () => {
       '/technologies',
       '/clients',
       '/writing',
+      '/writing/irrational-numbers-and-the-golden-ratio',
       '/writing/from-the-factorial-to-the-riemann-hypothesis',
       '/writing/domain-driven-design-from-sticky-notes-to-code',
       '/writing/generative-ai-without-the-hype',
@@ -1351,6 +1356,43 @@ describe('articles', () => {
       // by two equalities joined by a word.
       expect(body, language).not.toMatch(/\\quad\\text\{(?:et|and)\}\\quad/)
       // A set follows the words that name it, without parentheses.
+      expect(body, language).not.toMatch(/\(\$\\mathbb\{[A-Z]\}\$\)/)
+    })
+  })
+
+  // The proofs come from public gists: the article links to each of them.
+  test('the article on irrational numbers has its formulas, its plots and its gists', () => {
+    Array.forEach(['fr', 'en'] as const, language => {
+      const body = irrationalArticle.body[language]
+      const blocks = parseArticle(body)
+      const count = (tag: Block['_tag']) =>
+        Array.filter(blocks, block => block._tag === tag).length
+      expect(count('Plot'), language).toBe(3)
+      expect(count('Math'), language).toBeGreaterThanOrEqual(15)
+      expect(count('Heading'), language).toBeGreaterThanOrEqual(8)
+      Array.forEach(
+        [
+          '419349b235fda7dc6f40f18752ff8ec4',
+          '2b083eb4930f58ff37d33fc740eb54b6',
+          'a2dbca01978564ec5fc1605f2ab36185',
+        ],
+        gist =>
+          expect(body, `${gist} (${language})`).toContain(
+            `](https://gist.github.com/hafeedtech/${gist})`,
+          ),
+      )
+      Array.forEach(
+        [
+          '\\mathbb{R} \\setminus \\mathbb{Q}',
+          '\\mathbb{P}',
+          '\\forall',
+          '\\exists',
+          '\\begin{cases}',
+          '\\cfrac{1}{',
+        ],
+        notation =>
+          expect(body, `${notation} (${language})`).toContain(notation),
+      )
       expect(body, language).not.toMatch(/\(\$\\mathbb\{[A-Z]\}\$\)/)
     })
   })

@@ -126,6 +126,17 @@ const PUBLICATIONS_PHOTO = fromCommons({
 // One per article, in the order of ARTICLES (src/content.ts).
 const ARTICLE_PHOTOS: ReadonlyArray<Photo> = [
   fromCommons({
+    hashPath: '4/48',
+    fileName: 'Biblioth%C3%A8que_Sorbonne_1.jpg',
+    width: 1920,
+    place: {
+      fr: 'Bibliothèque de la Sorbonne',
+      en: 'Sorbonne Library',
+    },
+    author: 'ZeusUpsistos',
+    license: 'CC BY-SA 4.0',
+  }),
+  fromCommons({
     hashPath: 'e/e5',
     fileName: 'PA_Biblioth%C3%A8que_Institut_de_France_2.jpg',
     width: 1920,

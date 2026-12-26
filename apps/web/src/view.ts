@@ -886,15 +886,18 @@ const mathNodeView = (node: MathNode, h: H): Input =>
               h.span.class('math-limit').children(maybeMathNodesView(lower, h)),
             ),
     ),
-    Match.tag('Fraction', ({ numerator, denominator, isDisplay, hasBar }) =>
-      h.span
-        .class('math-frac')
-        .attr('data-display', isDisplay ? '' : undefined)
-        .children(
-          h.span.children(mathNodesView(numerator, h)),
-          h.span.class(hasBar ? 'math-bar' : 'math-gap'),
-          h.span.children(mathNodesView(denominator, h)),
-        ),
+    Match.tag(
+      'Fraction',
+      ({ numerator, denominator, isDisplay, hasBar, isContinued }) =>
+        h.span
+          .class('math-frac')
+          .attr('data-display', isDisplay ? '' : undefined)
+          .attr('data-continued', isContinued === true ? '' : undefined)
+          .children(
+            h.span.children(mathNodesView(numerator, h)),
+            h.span.class(hasBar ? 'math-bar' : 'math-gap'),
+            h.span.children(mathNodesView(denominator, h)),
+          ),
     ),
     Match.tag('Root', ({ radicand }) =>
       h.span
