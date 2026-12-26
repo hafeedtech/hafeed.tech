@@ -126,6 +126,18 @@ const PUBLICATIONS_PHOTO = fromCommons({
 // One per article, in the order of ARTICLES (src/content.ts).
 const ARTICLE_PHOTOS: ReadonlyArray<Photo> = [
   fromCommons({
+    hashPath: '6/69',
+    fileName:
+      'Biblioth%C3%A8que_de_l%27Arsenal%2C_Paris_salle_de_recherches_bibliographiques_%282012%29.jpg',
+    width: 1920,
+    place: {
+      fr: 'Bibliothèque de l’Arsenal',
+      en: 'Arsenal Library',
+    },
+    author: 'Vincent Desjardins',
+    license: 'CC BY 2.0',
+  }),
+  fromCommons({
     hashPath: '4/48',
     fileName: 'Biblioth%C3%A8que_Sorbonne_1.jpg',
     width: 1920,

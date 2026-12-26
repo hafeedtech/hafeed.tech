@@ -1,0 +1,12 @@
+{
+  "model_type": "xor",
+  "inputs": 2,
+  "hidden": 2,
+  "outputs": 1,
+  "parameters": 9,
+  "activation": "tanh",
+  "seed": 0,
+  "epochs": 1000,
+  "learning_rate": 0.5,
+  "loss": 0.008005
+}

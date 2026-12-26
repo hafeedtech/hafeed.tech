@@ -37,6 +37,15 @@ describe('letters, digits and symbols', () => {
     expect(inline('\\Gamma')).toEqual([text('Γ')])
   })
 
+  test('the operators of logic', () => {
+    expect(mathText(inline('a \\oplus b'))).toBe('a ⊕ b')
+    expect(mathText(inline('a \\land \\lnot b'))).toBe('a ∧ ¬b')
+    expect(mathText(inline('a \\lor b'))).toBe('a ∨ b')
+    Array.from('⊕∧∨¬').forEach(glyph =>
+      expect(mathGlyphs, glyph).toContain(glyph),
+    )
+  })
+
   test('a letter does not touch the parenthesis that follows it', () => {
     expect(inline('\\zeta(s)')).toEqual([
       italic('ζ'),

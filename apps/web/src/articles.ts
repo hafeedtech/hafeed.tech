@@ -45,8 +45,8 @@ export const articleBlocks = (
 export const codeBlockId = (article: Article, blockIndex: number): string =>
   `${article.slug}:${blockIndex}`
 
-// The body as plain Markdown: a diagram or a plot is replaced by its caption
-// and its description. It is what the Markdown version of the page serves,
+// The body as plain Markdown: a diagram, a plot or a network is replaced by
+// its caption and its description. It is what the Markdown version of the page serves,
 // and what the word count and the reading time are measured on.
 export const articleMarkdown = (article: Article, language: Language): string =>
   withoutFigures(localize(language, article.body), (kind, title, alt) =>

@@ -3,9 +3,11 @@
 // with the HTML builder, so article text never goes through innerHTML.
 //
 // Blocks: `##` / `###` headings, paragraphs, `-` and `1.` lists, `>` quotes,
+// tables (`| a | b |`, then `| --- | --- |`, then the rows),
 // fenced code (```language title="file name"), diagrams made of sticky
 // notes (```diagram title="caption" alt="description"), plots of curves
-// (```plot title="caption" alt="description", see src/plot.ts) and formulas
+// (```plot title="caption" alt="description", see src/plot.ts), neural
+// networks (```network, same attributes, see src/network.ts) and formulas
 // on their own lines, between two `$$`.
 // Inline: `**strong**`, `*emphasis*`, `[text](url)`, `` `code` ``, a formula
 // in LaTeX between two `$` (see src/math.ts) and a colour name written in
@@ -14,6 +16,7 @@
 import { Array, Option, pipe } from 'effect'
 
 import { type MathNodes, parseMath } from './math'
+import { type Network, parseNetwork } from './network'
 import { type Plot, parsePlot } from './plot'
 
 export type Inline =
@@ -64,6 +67,8 @@ export type DiagramRow = Readonly<{
   cells: ReadonlyArray<DiagramCell>
 }>
 
+export type TableRow = ReadonlyArray<ReadonlyArray<Inline>>
+
 export type Block =
   | Readonly<{
       _tag: 'Heading'
@@ -77,6 +82,12 @@ export type Block =
       items: ReadonlyArray<ReadonlyArray<Inline>>
     }>
   | Readonly<{ _tag: 'Quote'; inlines: ReadonlyArray<Inline> }>
+  // Every row has as many cells as the header.
+  | Readonly<{
+      _tag: 'Table'
+      header: TableRow
+      rows: ReadonlyArray<TableRow>
+    }>
   | Readonly<{
       _tag: 'CodeBlock'
       // The fence's info string, lower-cased: 'typescript', 'text', or ''.
@@ -103,6 +114,12 @@ export type Block =
       title: Option.Option<string>
       alt: Option.Option<string>
       plot: Plot
+    }>
+  | Readonly<{
+      _tag: 'Network'
+      title: Option.Option<string>
+      alt: Option.Option<string>
+      network: Network
     }>
 
 // INLINE
@@ -184,6 +201,38 @@ const UNORDERED_ITEM = /^[-*]\s+(.*)$/
 const ORDERED_ITEM = /^\d+\.\s+(.*)$/
 const QUOTE = /^>\s?(.*)$/
 
+const TABLE_ROW = /^\|(.+)\|$/
+const TABLE_RULE = /^\|(?:\s*-+\s*\|)+$/
+
+// `| a | b |`: a cell cannot hold a bar, not even in a formula.
+const tableCells = (line: string): ReadonlyArray<string> =>
+  Array.map((TABLE_ROW.exec(line)?.[1] ?? '').split('|'), cell => cell.trim())
+
+// A header, a rule and rows, all of the same width.
+const parseTable = (lines: ReadonlyArray<string>): Option.Option<Block> => {
+  const [header, rule, ...rows] = lines
+  if (
+    header === undefined ||
+    rule === undefined ||
+    !TABLE_RULE.test(rule) ||
+    !Array.every(
+      lines,
+      line =>
+        TABLE_ROW.test(line) &&
+        tableCells(line).length === tableCells(header).length,
+    )
+  ) {
+    return Option.none()
+  }
+  const parseRow = (line: string): TableRow =>
+    Array.map(tableCells(line), parseInline)
+  return Option.some({
+    _tag: 'Table',
+    header: parseRow(header),
+    rows: Array.map(rows, parseRow),
+  })
+}
+
 type Line = Readonly<{ text: string }>
 
 const listItemText = (line: string, ordered: boolean): Option.Option<string> =>
@@ -219,6 +268,11 @@ const parseChunk = (chunk: ReadonlyArray<Line>): ReadonlyArray<Block> => {
         ),
       },
     ]
+  }
+
+  const maybeTable = parseTable(lines)
+  if (Option.isSome(maybeTable)) {
+    return [maybeTable.value]
   }
 
   const ordered = ORDERED_ITEM.test(first)
@@ -278,6 +332,7 @@ const fenceOf = (line: string): Option.Option<Fence> =>
 
 export const DIAGRAM_LANGUAGE = 'diagram'
 export const PLOT_LANGUAGE = 'plot'
+export const NETWORK_LANGUAGE = 'network'
 
 // A formula on its own lines opens and closes with `$$`, alone on a line or
 // around a formula that fits on one.
@@ -423,6 +478,16 @@ export const parseArticle = (source: string): ReadonlyArray<Block> => {
     if (chunk.fence.language === DIAGRAM_LANGUAGE) {
       return [parseDiagram(chunk.fence, chunk.lines)]
     }
+    if (chunk.fence.language === NETWORK_LANGUAGE) {
+      return [
+        {
+          _tag: 'Network',
+          title: chunk.fence.title,
+          alt: chunk.fence.alt,
+          network: parseNetwork(chunk.lines),
+        },
+      ]
+    }
     if (chunk.fence.language === PLOT_LANGUAGE) {
       return [
         {
@@ -444,16 +509,21 @@ export const parseArticle = (source: string): ReadonlyArray<Block> => {
   })
 }
 
-export type FigureKind = typeof DIAGRAM_LANGUAGE | typeof PLOT_LANGUAGE
+export type FigureKind =
+  | typeof DIAGRAM_LANGUAGE
+  | typeof PLOT_LANGUAGE
+  | typeof NETWORK_LANGUAGE
 
 const figureKind = (language: string): Option.Option<FigureKind> =>
-  language === DIAGRAM_LANGUAGE || language === PLOT_LANGUAGE
+  language === DIAGRAM_LANGUAGE ||
+  language === PLOT_LANGUAGE ||
+  language === NETWORK_LANGUAGE
     ? Option.some(language)
     : Option.none()
 
 // The article as plain Markdown, for readers that draw nothing (the
-// Markdown versions of the pages, the word count): each diagram and each
-// plot becomes its caption and its description, and a colour name is plain
+// Markdown versions of the pages, the word count): each diagram, plot
+// or network becomes its caption and its description, and a colour name is plain
 // bold text. Formulas stay in LaTeX, which is how they are written anyway.
 export const withoutFigures = (
   source: string,

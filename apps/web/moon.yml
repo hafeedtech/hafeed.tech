@@ -56,6 +56,8 @@ tasks:
     inputs:
       - '@group(sources)'
       - 'vitest.config.ts'
+      # The article on XOR quotes it, and a test compares the two.
+      - '/packages/xor/src/xor/*.py'
 
   # effect-tsgo patches oxlint in node_modules so that it runs the Effect rules.
   lint:

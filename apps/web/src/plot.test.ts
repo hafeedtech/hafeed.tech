@@ -380,6 +380,33 @@ describe('plots', () => {
     expect(errorsOf('label: (1, -.5) text')).toEqual([])
   })
 
+  test('a line joins the points it is given, in their order', () => {
+    const measures = parsePlot([
+      'size: 600 300',
+      'x: 0 3',
+      'y: 0 1',
+      'line: (0, 1) (1, 0.5) (3, 0)',
+      'line dashed: (0, 0) (3, 1)',
+    ])
+    expect(measures.errors).toEqual([])
+    expect(measures.curves).toEqual([
+      { path: 'M0 0L200 150L600 300', stroke: 'plain' },
+      { path: 'M0 300L600 0', stroke: 'dashed' },
+    ])
+  })
+
+  test('a line that misses a point is an error, and its points are its shape', () => {
+    const read = (line: string) => parsePlot(['x: 0 4', 'y: 0 4', line])
+    expect(read('line: (1, 1)').errors).toEqual(['line: (1, 1)'])
+    expect(read('line: (1, 1) (2; 1)').errors).toEqual(['line: (1, 1) (2; 1)'])
+    expect(read('line wavy: (1, 1) (2, 1)').errors).toEqual([
+      'line wavy: (1, 1) (2, 1)',
+    ])
+    expect(plotShape(read('line: (1, 1) (2, 1)'))).not.toEqual(
+      plotShape(read('line: (1, 1) (2, 2)')),
+    )
+  })
+
   test('the part of the axis a curve is drawn on must be readable', () => {
     const errorsOf = (line: string) =>
       parsePlot(['x: 0 4', 'y: 0 4', line]).errors

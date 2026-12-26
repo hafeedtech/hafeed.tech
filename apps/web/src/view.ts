@@ -61,6 +61,7 @@ import { type AudienceMeasurement, type CopyFeedback, type Model } from './main'
 import { pageName, sectionLabel } from './markdown'
 import { type Delimiter, type MathNode, type MathNodes, mathText } from './math'
 import { Message } from './message'
+import type { Network } from './network'
 import { ListenForPageInput } from './pageInput'
 import { ALL_PHOTOS, type Photo, photoFor } from './photos'
 import {
@@ -1244,6 +1245,70 @@ const plotView = (
   )
 }
 
+type NetworkBlock = Extract<Block, { _tag: 'Network' }>
+
+// A neural network: circles in columns and the arrows between them, read as
+// one image (its description is the `alt` of the fence), with its caption
+// below. As in a plot, the SVG holds what scales with the drawing, and the
+// words are HTML placed over it.
+const networkView = (
+  language: Language,
+  { title, alt, network }: NetworkBlock,
+  h: H,
+): Content => {
+  const caption = Option.getOrElse(title, () => localize(language, UI.diagram))
+  const written = (
+    className: string,
+    { nodes, left, top }: Network['weights'][number],
+  ): Content =>
+    h.span
+      .class(`math ${className}`)
+      .style({ left: percent(left), top: percent(top) })
+      .children(mathNodesView(nodes, h))
+  return h.figure.class('network').children(
+    h.div
+      .class('network-frame')
+      .attr('role', 'img')
+      .attr(
+        'aria-label',
+        Option.getOrElse(alt, () => caption),
+      )
+      .children(
+        h.div.class('network-area').children(
+          h.svg
+            .attr('viewBox', `0 0 ${network.width} ${network.height}`)
+            .class('network-svg')
+            .children(
+              Array.flatMap(network.edges, edge => [
+                h.path.class('network-edge').attr('d', edge.path),
+                h.path.class('network-head').attr('d', edge.head),
+              ]),
+              Array.map(network.nodes, node =>
+                h.circle
+                  .class('network-node')
+                  .attr('data-input', node.isInput ? '' : undefined)
+                  .attr('cx', `${node.x}`)
+                  .attr('cy', `${node.y}`)
+                  .attr('r', `${network.radius}`),
+              ),
+            ),
+          Array.map(network.layers, layer =>
+            h.span
+              .class('network-layer')
+              .style({ left: percent(layer.left) })
+              .children(layer.name),
+          ),
+          Array.map(network.nodes, node => written('network-name', node)),
+          Array.map(network.weights, weight =>
+            written('network-weight', weight),
+          ),
+          Array.map(network.biases, bias => written('network-bias', bias)),
+        ),
+      ),
+    h.figcaption.class('diagram-caption').children(caption),
+  )
+}
+
 // Article headings sit under the panel's h1: `##` is h2, `###` is h3.
 const blockView = (
   language: Language,
@@ -1270,6 +1335,34 @@ const blockView = (
       )
       return ordered ? h.ol(listItems) : h.ul(listItems)
     }),
+    // A table wider than the column scrolls sideways, like code.
+    Match.tag('Table', ({ header, rows }) =>
+      h.div
+        .class('table-scroll')
+        .attr('data-code-scroll', '')
+        .children(
+          h.table.children(
+            h.thead.children(
+              h.tr.children(
+                Array.map(header, cell =>
+                  h.th
+                    .attr('scope', 'col')
+                    .children(inlinesView(language, cell, h)),
+                ),
+              ),
+            ),
+            h.tbody.children(
+              Array.map(rows, row =>
+                h.tr.children(
+                  Array.map(row, cell =>
+                    h.td.children(inlinesView(language, cell, h)),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+    ),
     Match.tag('CodeBlock', codeBlock =>
       codeBlockView(language, id, codeBlock, maybeCopyFeedback, h),
     ),
@@ -1282,6 +1375,7 @@ const blockView = (
         .children(mathView(source, nodes, h)),
     ),
     Match.tag('Plot', plot => plotView(language, plot, h)),
+    Match.tag('Network', network => networkView(language, network, h)),
     Match.exhaustive,
   )
 

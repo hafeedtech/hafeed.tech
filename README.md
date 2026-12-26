@@ -5,7 +5,7 @@ A statically generated [Effect UI](https://effect.website) application
 
 ```text
 apps/web/        the site (moon project `web`)
-packages/        shared packages, when there are some
+packages/xor/    the Python code of the article on XOR (MLX, PyTorch), not built
 .moon/           moon workspace
 wrangler.jsonc   Cloudflare Worker serving apps/web/dist/client
 ```

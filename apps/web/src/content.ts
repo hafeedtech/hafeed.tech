@@ -4,6 +4,8 @@ import domainDrivenDesignEn from './articles/domain-driven-design-from-sticky-no
 import domainDrivenDesignFr from './articles/domain-driven-design-from-sticky-notes-to-code.fr.md?raw'
 import riemannHypothesisEn from './articles/from-the-factorial-to-the-riemann-hypothesis.en.md?raw'
 import riemannHypothesisFr from './articles/from-the-factorial-to-the-riemann-hypothesis.fr.md?raw'
+import perceptronToXorEn from './articles/from-the-perceptron-to-xor.en.md?raw'
+import perceptronToXorFr from './articles/from-the-perceptron-to-xor.fr.md?raw'
 import generativeAiEn from './articles/generative-ai-without-the-hype.en.md?raw'
 import generativeAiFr from './articles/generative-ai-without-the-hype.fr.md?raw'
 import irrationalNumbersEn from './articles/irrational-numbers-and-the-golden-ratio.en.md?raw'
@@ -718,6 +720,22 @@ export type Article = Readonly<{
 // TODO: relire et personnaliser les articles, ajuster les dates.
 // Most recent first.
 export const ARTICLES: ReadonlyArray<Article> = [
+  {
+    slug: 'from-the-perceptron-to-xor',
+    title: {
+      fr: 'Du perceptron à XOR : un réseau de neurones en neuf paramètres',
+      en: 'From the perceptron to XOR: a neural network in nine parameters',
+    },
+    summary: {
+      fr: 'Un petit réseau de neurones expliqué pas à pas : perceptron, fonction XOR, gradient, rétropropagation, puis le même modèle en MLX et en PyTorch.',
+      en: 'A small neural network explained step by step: the perceptron, the XOR function, gradients, backpropagation, then the same model in MLX and PyTorch.',
+    },
+    datePublished: '2026-12-26',
+    body: {
+      fr: perceptronToXorFr,
+      en: perceptronToXorEn,
+    },
+  },
   {
     slug: 'irrational-numbers-and-the-golden-ratio',
     title: {

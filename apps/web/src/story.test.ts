@@ -66,6 +66,7 @@ import {
   pageMarkdown,
 } from './markdown'
 import { mathErrors, mathShape, parseMath } from './math'
+import { networkShape } from './network'
 import { isTerminalToggleKey } from './pageInput'
 import { photoFor } from './photos'
 import { plotShape } from './plot'
@@ -108,6 +109,21 @@ const riemannArticle = ARTICLES.find(
 const irrationalArticle = ARTICLES.find(
   article => article.slug === 'irrational-numbers-and-the-golden-ratio',
 )!
+
+const xorArticle = ARTICLES.find(
+  article => article.slug === 'from-the-perceptron-to-xor',
+)!
+
+// The Python package the article on XOR quotes, by path in the repository.
+const XOR_SOURCES = new Map(
+  Object.entries(
+    import.meta.glob<string>('../../../packages/xor/src/xor/*.py', {
+      query: '?raw',
+      import: 'default',
+      eager: true,
+    }),
+  ).map(([path, source]) => [path.replace('../../../', ''), source]),
+)
 
 const at = (column: number, row: number): Model => ({
   ...initialModel,
@@ -264,6 +280,7 @@ describe('grid', () => {
       '/technologies',
       '/clients',
       '/writing',
+      '/writing/from-the-perceptron-to-xor',
       '/writing/irrational-numbers-and-the-golden-ratio',
       '/writing/from-the-factorial-to-the-riemann-hypothesis',
       '/writing/domain-driven-design-from-sticky-notes-to-code',
@@ -1253,11 +1270,13 @@ describe('articles', () => {
         ? Array.map(mathErrors(block.nodes), error => [block.source, error])
         : block._tag === 'List'
           ? Array.flatMap(block.items, inlineErrors)
-          : block._tag === 'Heading' ||
-              block._tag === 'Paragraph' ||
-              block._tag === 'Quote'
-            ? inlineErrors(block.inlines)
-            : []
+          : block._tag === 'Table'
+            ? Array.flatMap([block.header, ...block.rows].flat(), inlineErrors)
+            : block._tag === 'Heading' ||
+                block._tag === 'Paragraph' ||
+                block._tag === 'Quote'
+              ? inlineErrors(block.inlines)
+              : []
     Array.forEach(ARTICLES, article =>
       Array.forEach(['fr', 'en'] as const, language => {
         expect(
@@ -1294,6 +1313,39 @@ describe('articles', () => {
     )
   })
 
+  test('every network is read without error and has a caption and a description', () => {
+    Array.forEach(ARTICLES, article =>
+      Array.forEach(['fr', 'en'] as const, language => {
+        Array.forEach(parseArticle(article.body[language]), block => {
+          if (block._tag === 'Network') {
+            const name = `${article.slug} (${language})`
+            expect(block.network.errors, name).toEqual([])
+            expect(Option.isSome(block.title), name).toBe(true)
+            expect(
+              Option.getOrElse(block.alt, () => '').length,
+              name,
+            ).toBeGreaterThan(80)
+          }
+        })
+      }),
+    )
+  })
+
+  // The title of the article says nine parameters: the graph shows them.
+  test('the network of the article on XOR has nine parameters', () => {
+    Array.forEach(['fr', 'en'] as const, language => {
+      Array.forEach(parseArticle(xorArticle.body[language]), block => {
+        if (block._tag === 'Network') {
+          const { weights, biases } = block.network
+          expect(weights.length + biases.length, language).toBe(9)
+        }
+      })
+      const markdown = articleMarkdown(xorArticle, language)
+      expect(markdown, language).not.toContain('```network')
+      expect(markdown, language).not.toContain('edge:')
+    })
+  })
+
   // A formula in a sentence cannot be cut at the end of a line: a long one
   // is wider than a phone, and the whole page then scrolls sideways.
   test('a formula inside a sentence is short enough for a phone', () => {
@@ -1305,7 +1357,9 @@ describe('articles', () => {
               ? block.inlines
               : block._tag === 'List'
                 ? block.items.flat()
-                : []
+                : block._tag === 'Table'
+                  ? [block.header, ...block.rows].flat(2)
+                  : []
           inlines.forEach(inline => {
             if (inline._tag === 'Math') {
               expect(
@@ -1334,11 +1388,13 @@ describe('articles', () => {
         ? [block.source]
         : block._tag === 'List'
           ? Array.flatMap(block.items, ofInlines)
-          : block._tag === 'Heading' ||
-              block._tag === 'Paragraph' ||
-              block._tag === 'Quote'
-            ? ofInlines(block.inlines)
-            : []
+          : block._tag === 'Table'
+            ? Array.flatMap([block.header, ...block.rows].flat(), ofInlines)
+            : block._tag === 'Heading' ||
+                block._tag === 'Paragraph' ||
+                block._tag === 'Quote'
+              ? ofInlines(block.inlines)
+              : []
     }
     Array.forEach(ARTICLES, article => {
       Array.forEach(['fr', 'en'] as const, language => {
@@ -1424,6 +1480,51 @@ describe('articles', () => {
     })
   })
 
+  test('the article on XOR has its formulas, its plots and its links', () => {
+    Array.forEach(['fr', 'en'] as const, language => {
+      const body = xorArticle.body[language]
+      const blocks = parseArticle(body)
+      const count = (tag: Block['_tag']) =>
+        Array.filter(blocks, block => block._tag === tag).length
+      expect(count('Plot'), language).toBe(5)
+      expect(count('Network'), language).toBe(1)
+      expect(count('Diagram'), language).toBe(0)
+      expect(count('Table'), language).toBe(2)
+      expect(count('Math'), language).toBeGreaterThanOrEqual(15)
+      Array.forEach(
+        [
+          'https://github.com/hafeedtech/hafeed.tech/tree/main/packages/xor',
+          'https://huggingface.co/hafeedtech/xor-mlx',
+          'https://huggingface.co/hafeedtech/xor-pytorch',
+        ],
+        url => expect(body, `${url} (${language})`).toContain(`](${url})`),
+      )
+      Array.forEach(
+        ['\\oplus', '\\partial', '\\nabla', '\\begin{cases}', '\\forall'],
+        notation =>
+          expect(body, `${notation} (${language})`).toContain(notation),
+      )
+    })
+  })
+
+  // The code that is published is the code that was run and tested.
+  test('the code of the article on XOR is copied from its package', () => {
+    Array.forEach(['fr', 'en'] as const, language => {
+      const quoted = Array.flatMap(
+        parseArticle(xorArticle.body[language]),
+        block =>
+          block._tag === 'CodeBlock' && block.language === 'python'
+            ? [block]
+            : [],
+      )
+      expect(quoted.length, language).toBeGreaterThanOrEqual(8)
+      Array.forEach(quoted, ({ title, code }) => {
+        const path = Option.getOrElse(title, () => 'untitled')
+        expect(XOR_SOURCES.get(path), `${path} (${language})`).toContain(code)
+      })
+    })
+  })
+
   test('the Markdown version describes a diagram instead of drawing it', () => {
     const article = ARTICLES.find(
       candidate =>
@@ -1499,6 +1600,29 @@ describe('articles', () => {
     ])
   })
 
+  test('a table is a header, a rule and rows of the same width', () => {
+    const cell = (text: string) => [{ _tag: 'Text', text }]
+    expect(
+      parseArticle('| $x$ | XOR |\n| --- | --- |\n| 0 | **1** |\n| 1 | 0 |'),
+    ).toMatchObject([
+      {
+        _tag: 'Table',
+        header: [[{ _tag: 'Math', text: 'x' }], cell('XOR')],
+        rows: [
+          [cell('0'), [{ _tag: 'Strong', text: '1' }]],
+          [cell('1'), cell('0')],
+        ],
+      },
+    ])
+    // Without its rule, or with a cell missing, it is not a table: it shows.
+    expect(parseArticle('| a | b |\n| 1 | 2 |')).toMatchObject([
+      { _tag: 'Paragraph' },
+    ])
+    expect(parseArticle('| a | b |\n| --- | --- |\n| 1 |')).toMatchObject([
+      { _tag: 'Paragraph' },
+    ])
+  })
+
   // The page is rendered in French, then follows the visitor's language as
   // it hydrates: with the same shape in both languages, only the text
   // changes and the rendered elements are kept. Code is not translated, so a
@@ -1513,43 +1637,58 @@ describe('articles', () => {
     const shape = (block: Block): unknown =>
       block._tag === 'CodeBlock'
         ? block
-        : block._tag === 'Math'
-          ? // The same formula; only the words of a `\text{…}` change.
-            [block._tag, mathShape(block.nodes)]
-          : block._tag === 'Plot'
-            ? // The same curves at the same places; only the words change.
-              [
-                block._tag,
-                Option.isSome(block.title),
-                Option.isSome(block.alt),
-                plotShape(block.plot),
-              ]
-            : block._tag === 'Diagram'
-              ? // The same grid of the same notes; only their words change.
+        : block._tag === 'Table'
+          ? [
+              block._tag,
+              Array.map([block.header, ...block.rows], cells =>
+                Array.map(cells, inlineShape),
+              ),
+            ]
+          : block._tag === 'Math'
+            ? // The same formula; only the words of a `\text{…}` change.
+              [block._tag, mathShape(block.nodes)]
+            : block._tag === 'Plot'
+              ? // The same curves at the same places; only the words change.
                 [
                   block._tag,
                   Option.isSome(block.title),
                   Option.isSome(block.alt),
-                  Array.map(block.rows, row => [
-                    row.lane !== '',
-                    Array.map(row.cells, cell =>
-                      cell._tag === 'Note'
-                        ? cell.kind
-                        : cell._tag === 'Connector'
-                          ? cell.text
-                          : cell._tag,
-                    ),
-                  ]),
+                  plotShape(block.plot),
                 ]
-              : block._tag === 'List'
-                ? [
+              : block._tag === 'Network'
+                ? // The same graph; only the names of the layers change.
+                  [
                     block._tag,
-                    block.ordered,
-                    Array.map(block.items, inlineShape),
+                    Option.isSome(block.title),
+                    Option.isSome(block.alt),
+                    networkShape(block.network),
                   ]
-                : block._tag === 'Heading'
-                  ? [block._tag, block.level, inlineShape(block.inlines)]
-                  : [block._tag, inlineShape(block.inlines)]
+                : block._tag === 'Diagram'
+                  ? // The same grid of the same notes; only their words change.
+                    [
+                      block._tag,
+                      Option.isSome(block.title),
+                      Option.isSome(block.alt),
+                      Array.map(block.rows, row => [
+                        row.lane !== '',
+                        Array.map(row.cells, cell =>
+                          cell._tag === 'Note'
+                            ? cell.kind
+                            : cell._tag === 'Connector'
+                              ? cell.text
+                              : cell._tag,
+                        ),
+                      ]),
+                    ]
+                  : block._tag === 'List'
+                    ? [
+                        block._tag,
+                        block.ordered,
+                        Array.map(block.items, inlineShape),
+                      ]
+                    : block._tag === 'Heading'
+                      ? [block._tag, block.level, inlineShape(block.inlines)]
+                      : [block._tag, inlineShape(block.inlines)]
     Array.forEach(ARTICLES, article => {
       expect(
         Array.map(parseArticle(article.body.en), shape),
