@@ -9,8 +9,8 @@
 // What is read:
 // - letters (italic), digits, `+ - * / = < > , ; : ! ' ( ) [ ] |`;
 // - Greek letters, the usual operators, relations and arrows (`SYMBOLS`);
-// - `^` and `_`, `\frac` `\dfrac` `\tfrac` `\binom`, `\sqrt`, `\overline`,
-//   `\underset`;
+// - `^` and `_`, `\frac` `\dfrac` `\tfrac` `\cfrac` `\binom`, `\sqrt`,
+//   `\overline`, `\underset`;
 // - `\sum` `\prod` `\int`…, with their limits above and below in a displayed
 //   formula; `\lim` `\max`…; `\sin` `\ln`… and `\operatorname{…}`;
 // - `\left` … `\right` with `( ) [ ] | \{ \} \lfloor \rfloor \lceil \rceil
@@ -86,6 +86,9 @@ export type MathNode =
       isDisplay: boolean
       // `\binom` has none.
       hasBar: boolean
+      // `\cfrac`: a floor of a continued fraction, whose denominator hangs
+      // below without pushing the bar down.
+      isContinued?: true
     }>
   | Readonly<{ _tag: 'Root'; radicand: MathNodes }>
   | Readonly<{ _tag: 'Overline'; nodes: MathNodes }>
@@ -186,6 +189,7 @@ const SYMBOLS: Readonly<Record<string, SymbolEntry>> = {
   dots: ['…', 'inner'],
   ldots: ['…', 'inner'],
   cdots: ['⋯', 'inner'],
+  ddots: ['⋱', 'inner'],
   times: ['×', 'bin'],
   cdot: ['⋅', 'bin'],
   pm: ['±', 'bin'],
@@ -789,6 +793,20 @@ const parseFraction = (
   }
 }
 
+// `\cfrac`: every floor is set at full size, in a sentence as well.
+const parseContinuedFraction = (reader: Reader): MathNode => {
+  const numerator = parseArgument(reader, 'display')
+  const denominator = parseArgument(reader, 'display')
+  return {
+    _tag: 'Fraction',
+    numerator,
+    denominator,
+    isDisplay: true,
+    hasBar: true,
+    isContinued: true,
+  }
+}
+
 const parseCommand = (reader: Reader, style: Style): Atom => {
   const name = readCommand(reader)
   const italic = entryOf(ITALIC_GREEK, name)
@@ -838,6 +856,13 @@ const parseCommand = (reader: Reader, style: Style): Atom => {
       return { class: 'ord', nodes: [parseFraction(reader, 'display', true)] }
     case 'tfrac':
       return { class: 'ord', nodes: [parseFraction(reader, 'text', true)] }
+    case 'cfrac':
+      skipSpaces(reader)
+      // `\cfrac[l]{1}{2}`: the option would pass for the numerator.
+      if (reader.source[reader.position] === '[') {
+        return errorAtom('\\cfrac[')
+      }
+      return { class: 'ord', nodes: [parseContinuedFraction(reader)] }
     case 'binom':
       return {
         class: 'inner',
@@ -1025,6 +1050,7 @@ export const mathShape = (nodes: MathNodes): unknown =>
           node._tag,
           node.isDisplay,
           node.hasBar,
+          node.isContinued === true,
           mathShape(node.numerator),
           mathShape(node.denominator),
         ]

@@ -269,6 +269,44 @@ describe('fractions and roots', () => {
     ])
   })
 
+  // Each floor of a continued fraction is as large as the one above it.
+  test('a continued fraction keeps its size from floor to floor', () => {
+    const floor = (denominator: ReadonlyArray<MathNode>): MathNode => ({
+      _tag: 'Fraction',
+      numerator: [text('1')],
+      denominator,
+      isDisplay: true,
+      hasBar: true,
+      isContinued: true,
+    })
+    const inner = floor([text('3\u2005+\u2005⋱')])
+    const nodes = [
+      text('1\u2005+\u2005'),
+      floor([text('2\u2005+\u2005'), inner]),
+    ]
+    const source = '1 + \\cfrac{1}{2 + \\cfrac{1}{3 + \\ddots}}'
+    expect(display(source)).toEqual(nodes)
+    expect(inline(source)).toEqual(nodes)
+    expect(mathErrors(nodes)).toEqual([])
+    expect(mathText(nodes)).toBe('1 + 1/(2 + 1/(3 + ⋱))')
+    // An ordinary fraction is not one.
+    expect(display('\\frac{1}{n}')[0]).not.toHaveProperty('isContinued')
+  })
+
+  // The two are drawn differently: one language cannot use one, and the
+  // other language the other.
+  test('a continued fraction has not the shape of an ordinary one', () => {
+    expect(mathShape(display('\\cfrac{1}{2}'))).not.toEqual(
+      mathShape(display('\\dfrac{1}{2}')),
+    )
+  })
+
+  // `\\cfrac[l]{1}{2}` is LaTeX, but its option is not read: without an error
+  // the bracket would pass for the numerator.
+  test('the option of a continued fraction is an error', () => {
+    expect(mathErrors(display('\\cfrac[l]{1}{2}'))).toContain('\\cfrac[')
+  })
+
   test('a binomial coefficient is a fraction without a bar, in parentheses', () => {
     expect(inline('\\binom{n}{k}')).toEqual([
       {

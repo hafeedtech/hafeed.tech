@@ -1794,6 +1794,15 @@ body {
     line-height: 1;
   }
 
+  /* A floor of a continued fraction. With rows of the same height, each
+     floor would double the height of the whole: the rows keep their own, and
+     the denominator hangs below. The grid then sits on the line of its
+     numerator, raised by what separates it from the bar. */
+  .math-frac[data-continued] {
+    grid-template-rows: auto auto auto;
+    vertical-align: 0.72em;
+  }
+
   .math-frac > :first-child {
     align-self: end;
     padding: 0 0.22em 0.14em;
