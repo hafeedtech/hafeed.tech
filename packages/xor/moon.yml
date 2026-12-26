@@ -1,0 +1,28 @@
+# The code of the article on XOR: https://moonrepo.dev/docs/config/project
+# Python, run by uv. It is not a dependency of `web`: the build of the site
+# neither runs it nor needs uv.
+language: 'python'
+layer: 'library'
+
+project:
+  title: 'xor'
+  description: 'XOR learned by a neural network of nine parameters, in MLX and in PyTorch.'
+
+fileGroups:
+  sources:
+    - 'src/**/*'
+    - 'tests/**/*'
+    - 'models/**/*'
+    - 'pyproject.toml'
+    - 'uv.lock'
+
+tasks:
+  test:
+    command: 'uv run pytest'
+    inputs:
+      - '@group(sources)'
+
+  lint:
+    script: 'uv run ruff check && uv run ruff format --check'
+    inputs:
+      - '@group(sources)'
