@@ -75,6 +75,7 @@ const GENERATIVE_AI = 'generative-ai-without-the-hype'
 const DOMAIN_DRIVEN_DESIGN = 'domain-driven-design-from-sticky-notes-to-code'
 const RIEMANN_HYPOTHESIS = 'from-the-factorial-to-the-riemann-hypothesis'
 const IRRATIONAL_NUMBERS = 'irrational-numbers-and-the-golden-ratio'
+const PERCEPTRON_TO_XOR = 'from-the-perceptron-to-xor'
 
 describe('view', () => {
   it.effect('shows a theme toggle', () =>
@@ -826,7 +827,12 @@ describe('diagrams', () => {
     Effect.gen(function* () {
       const s = yield* sceneOf(dddArticle)
       articleMounted(s)
-        .expect(diagrams)
+        .expect(
+          Locator.inside(
+            section('Domain-Driven Design, du post-it au code'),
+            diagrams,
+          ),
+        )
         .toHaveCount(7)
         .expect(timeline)
         // It scrolls sideways when it is wider than the column, so it takes
@@ -1048,6 +1054,102 @@ describe('formulas', () => {
         .toExist()
         .expect(Locator.className('math-error'))
         .toHaveCount(0)
+    }),
+  )
+})
+
+describe('tables', () => {
+  it.effect('a table names its columns and scrolls inside the page', () =>
+    Effect.gen(function* () {
+      const s = yield* sceneOf({
+        ...initialModel,
+        position: {
+          column: ARTICLES_COLUMN,
+          row: articleRow(PERCEPTRON_TO_XOR),
+        },
+      })
+      const tables = Locator.and(
+        Locator.className('table-scroll'),
+        Locator.attr('data-code-scroll', ''),
+      )
+      articleMounted(s)
+        .expect(tables)
+        .toHaveCount(2)
+        .expect(Locator.inside(tables, role('columnheader', { name: 'XOR' })))
+        .toHaveCount(1)
+        .expect(Locator.and(Locator.tag('th'), Locator.attr('scope', 'col')))
+        .toHaveCount(7)
+        // The truth table (4 lines) and the times (4 lines), under a header.
+        .expect(Locator.inside(tables, role('row')))
+        .toHaveCount(10)
+    }),
+  )
+})
+
+describe('networks', () => {
+  it.effect('a network is one described image of circles and arrows', () =>
+    Effect.gen(function* () {
+      const s = yield* sceneOf({
+        ...initialModel,
+        position: {
+          column: ARTICLES_COLUMN,
+          row: articleRow(PERCEPTRON_TO_XOR),
+        },
+      })
+      const network = Locator.className('network')
+      const inNetwork = (name: string) =>
+        Locator.inside(network, Locator.className(name))
+      const written = (name: string, words: string) =>
+        Locator.inside(
+          network,
+          Locator.and(Locator.className(name), text(words)),
+        )
+      articleMounted(s)
+        .expect(
+          Locator.inside(
+            network,
+            Locator.and(
+              Locator.attr('role', 'img'),
+              Locator.attr('aria-label', /entrées.*sortie/),
+            ),
+          ),
+        )
+        .toHaveCount(1)
+        .expect(Locator.inside(network, Locator.tag('figcaption')))
+        .toHaveCount(1)
+        .expect(inNetwork('network-node'))
+        .toHaveCount(5)
+        .expect(inNetwork('network-edge'))
+        .toHaveCount(6)
+        .expect(inNetwork('network-head'))
+        .toHaveCount(6)
+        .expect(inNetwork('network-weight'))
+        .toHaveCount(6)
+        .expect(inNetwork('network-bias'))
+        .toHaveCount(3)
+        .expect(inNetwork('network-name'))
+        .toHaveCount(5)
+        .expect(inNetwork('network-layer'))
+        .toHaveCount(3)
+        // The inputs, which the article calls dashed.
+        .expect(
+          Locator.inside(
+            network,
+            Locator.and(
+              Locator.className('network-node'),
+              Locator.attr('data-input', ''),
+            ),
+          ),
+        )
+        .toHaveCount(2)
+        .expect(written('network-layer', 'Couche cachée'))
+        .toHaveAttribute('style', /left:/)
+        .expect(written('network-name', 'h1'))
+        .toHaveAttribute('style', /left:.*top:/)
+        .expect(written('network-weight', 'w12'))
+        .toHaveAttribute('style', /left:.*top:/)
+        .expect(written('network-bias', 'b2'))
+        .toHaveAttribute('style', /left:.*top:/)
     }),
   )
 })

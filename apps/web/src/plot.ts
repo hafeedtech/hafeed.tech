@@ -16,6 +16,8 @@
 //                                  a second curve is `dashed`, a third
 //                                  `dotted`
 //   steps: primepi(x)              a staircase: flat, then straight up
+//   line: (0, 1) (1, 0.5) (3, 0)   a line through points: measures, not a
+//                                  formula; also `dashed` or `dotted`
 //   dots: (1, 1) (2, 1) (3, 2)     full dots
 //   dots open: (1, 0)              hollow dots
 //   vline: 0.5                     a line across the plot (also `dashed`
@@ -677,6 +679,7 @@ const STROKES: ReadonlyArray<string> = ['', 'dashed', 'dotted']
 const MODIFIERS: Readonly<Record<string, ReadonlyArray<string>>> = {
   curve: STROKES,
   steps: STROKES,
+  line: STROKES,
   vline: STROKES,
   hline: STROKES,
   dots: ['', 'open'],
@@ -839,6 +842,23 @@ export const parsePlot = (lines: ReadonlyArray<string>): Plot => {
             shape.push(`${name} ${modifier} ${body} ${range}`)
           },
         })
+        return
+      }
+      case 'line': {
+        const found = points(rest)
+        if (found.length < 2 || rest.replace(POINT, '').trim() !== '') {
+          errors.push(line)
+          return
+        }
+        curves.push({
+          path: `M${pipe(
+            found,
+            Array.map(([x, y]) => `${round(scale.x(x))} ${round(scale.y(y))}`),
+            Array.join('L'),
+          )}`,
+          stroke: strokeOf(modifier),
+        })
+        shape.push(`${name} ${modifier} ${found.join(' ')}`)
         return
       }
       case 'dots': {

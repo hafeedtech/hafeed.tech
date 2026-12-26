@@ -1425,6 +1425,38 @@ body {
     }
   }
 
+  /* TABLES (articles). */
+  .table-scroll {
+    margin-block: 1.8em;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+
+  .table-scroll table {
+    margin-inline: auto;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .table-scroll th,
+  .table-scroll td {
+    padding: 0.45em 1.1em;
+    border-bottom: 1px solid var(--line);
+    text-align: start;
+  }
+
+  .table-scroll th {
+    border-bottom-color: currentcolor;
+    font-weight: 600;
+  }
+
+  @media (max-width: 639px) {
+    .table-scroll th,
+    .table-scroll td {
+      padding-inline: 0.75em;
+    }
+  }
+
   /* DIAGRAMS (articles): sticky notes on a grid. They are the one place
      with colour: on a modelling wall the colour of a note says what it is.
      The paper keeps its colour and its dark ink in both themes. */
@@ -2177,6 +2209,102 @@ body {
 
   .plot-label[data-anchor='end'] {
     transform: translate(-100%, -50%);
+  }
+
+  /* NEURAL NETWORKS (articles): circles and arrows, see src/network.ts and
+     `networkView`. The words keep their size when the drawing shrinks. */
+
+  .prose .network {
+    margin-block: 1.8em;
+    border: 1px solid var(--line);
+  }
+
+  .network-frame {
+    max-width: 38rem;
+    margin-inline: auto;
+    padding: 3.25rem 1.5rem 1.25rem;
+  }
+
+  .network-area {
+    position: relative;
+  }
+
+  .network-svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+
+  .network-edge,
+  .network-node {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 1.5px;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .network-edge {
+    stroke: var(--muted);
+  }
+
+  .network-head {
+    fill: var(--muted);
+  }
+
+  /* An input computes nothing: its circle is lighter than a neuron's. */
+  .network-node[data-input] {
+    stroke: var(--muted);
+    stroke-dasharray: 3 3;
+  }
+
+  .network-layer,
+  .network-name,
+  .network-weight,
+  .network-bias {
+    position: absolute;
+    line-height: 1;
+    white-space: nowrap;
+    transform: translate(-50%, -50%);
+  }
+
+  .network-layer {
+    bottom: 100%;
+    padding-bottom: 1rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--muted);
+    transform: translateX(-50%);
+  }
+
+  .network-name {
+    font-size: 1.0625rem;
+  }
+
+  /* On a patch of the page's colour, which interrupts the arrow. */
+  .network-weight {
+    padding: 0.15em 0.3em;
+    background: var(--canvas);
+    font-size: 0.9375rem;
+  }
+
+  .network-bias {
+    font-size: 0.9375rem;
+  }
+
+  @media (min-width: 640px) {
+    .network-layer {
+      font-size: 0.8125rem;
+    }
+
+    .network-name {
+      font-size: 1.5rem;
+    }
+
+    .network-weight,
+    .network-bias {
+      font-size: 1.125rem;
+    }
   }
 
   /* CAROUSEL */
