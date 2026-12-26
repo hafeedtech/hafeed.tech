@@ -6,6 +6,8 @@ import riemannHypothesisEn from './articles/from-the-factorial-to-the-riemann-hy
 import riemannHypothesisFr from './articles/from-the-factorial-to-the-riemann-hypothesis.fr.md?raw'
 import generativeAiEn from './articles/generative-ai-without-the-hype.en.md?raw'
 import generativeAiFr from './articles/generative-ai-without-the-hype.fr.md?raw'
+import irrationalNumbersEn from './articles/irrational-numbers-and-the-golden-ratio.en.md?raw'
+import irrationalNumbersFr from './articles/irrational-numbers-and-the-golden-ratio.fr.md?raw'
 import { type Logo, fromImage } from './logos'
 
 export const Language = Schema.Literals(['fr', 'en'])
@@ -706,6 +708,22 @@ export type Article = Readonly<{
 // TODO: relire et personnaliser les articles, ajuster les dates.
 // Most recent first.
 export const ARTICLES: ReadonlyArray<Article> = [
+  {
+    slug: 'irrational-numbers-and-the-golden-ratio',
+    title: {
+      fr: 'Les nombres irrationnels et le nombre d’or',
+      en: 'Irrational numbers and the golden ratio',
+    },
+    summary: {
+      fr: 'De √2 aux fractions continues, en passant par e, π et les nombres transcendants : pourquoi le nombre d’or est le plus irrationnel de tous.',
+      en: 'From √2 to continued fractions, by way of e, π and transcendental numbers: why the golden ratio is the most irrational number of all.',
+    },
+    datePublished: '2026-12-26',
+    body: {
+      fr: irrationalNumbersFr,
+      en: irrationalNumbersEn,
+    },
+  },
   {
     slug: 'from-the-factorial-to-the-riemann-hypothesis',
     title: {
