@@ -797,6 +797,19 @@ describe('markdown versions', () => {
     ).toBe(true)
   })
 
+  test('the contact links list Instagram and Hugging Face', () => {
+    Array.forEach(['fr', 'en'] as const, language => {
+      const lines = pageMarkdown(CONTACT_POSITION, language).split('\n')
+      // The underscore belongs to the Instagram handle.
+      expect(lines).toContain(
+        '- Instagram : <https://www.instagram.com/hafeed.tech_>',
+      )
+      expect(lines).toContain(
+        '- Hugging Face : <https://huggingface.co/hafeedtech>',
+      )
+    })
+  })
+
   test('placeholder contact links are left out', () => {
     expect(pageMarkdown(CONTACT_POSITION, 'fr')).not.toContain('TODO')
   })
@@ -869,9 +882,23 @@ describe('seo', () => {
   ): ReadonlyArray<
     Readonly<{
       '@type': string
+      sameAs?: ReadonlyArray<string>
       itemListElement?: ReadonlyArray<Readonly<{ name: string; item: string }>>
     }>
   > => JSON.parse(JSON.stringify(structuredData(position, 'Titre')))['@graph']
+
+  test('the person is the same as their Instagram and Hugging Face profiles', () => {
+    const person = Array.findFirst(
+      graphOf(CONTACT_POSITION),
+      node => node['@type'] === 'Person',
+    )
+    expect(Option.getOrThrow(person).sameAs).toEqual(
+      expect.arrayContaining([
+        'https://www.instagram.com/hafeed.tech_',
+        'https://huggingface.co/hafeedtech',
+      ]),
+    )
+  })
 
   test('the contact page is a ContactPage', () => {
     const types = (position: Position): ReadonlyArray<string> =>

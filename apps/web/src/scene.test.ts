@@ -379,6 +379,21 @@ describe('view', () => {
     }),
   )
 
+  it.effect('the contact panel links to Instagram and Hugging Face', () =>
+    Effect.gen(function* () {
+      const s = yield* sceneOf({
+        ...initialModel,
+        position: CONTACT_POSITION,
+      })
+      carouselsMounted(s)
+      // The underscore belongs to the Instagram handle.
+      s.expect(role('link', { name: 'Instagram (nouvel onglet)' }))
+        .toHaveAttribute('href', 'https://www.instagram.com/hafeed.tech_')
+        .expect(role('link', { name: 'Hugging Face (nouvel onglet)' }))
+        .toHaveAttribute('href', 'https://huggingface.co/hafeedtech')
+    }),
+  )
+
   it.effect('the contact panel links to the source code of the site', () =>
     Effect.gen(function* () {
       const s = yield* sceneOf({

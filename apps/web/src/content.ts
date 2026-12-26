@@ -56,7 +56,7 @@ export const NAME_CARD = {
 // SOCIAL LINKS
 
 export type SocialLink = Readonly<{
-  id: 'linkedin' | 'github' | 'x' | 'bluesky'
+  id: 'linkedin' | 'github' | 'x' | 'bluesky' | 'instagram' | 'huggingface'
   label: string
   url: string
 }>
@@ -73,6 +73,16 @@ export const SOCIAL_LINKS: ReadonlyArray<SocialLink> = [
     id: 'bluesky',
     label: 'Bluesky',
     url: 'https://bsky.app/profile/hafeedtech.bsky.social',
+  },
+  {
+    id: 'instagram',
+    label: 'Instagram',
+    url: 'https://www.instagram.com/hafeed.tech_',
+  },
+  {
+    id: 'huggingface',
+    label: 'Hugging Face',
+    url: 'https://huggingface.co/hafeedtech',
   },
 ]
 
