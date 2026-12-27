@@ -1546,6 +1546,40 @@ describe('articles', () => {
     })
   })
 
+  // What the method is for, in the words people look for.
+  test('the article on PCA says what it reduces', () => {
+    Array.forEach(
+      [
+        {
+          language: 'fr',
+          words: [
+            '**réduction de dimension**',
+            'La **dimension** ',
+            '**composante principale**',
+            'de la dimension 3 à la dimension 2',
+          ],
+          summary: 'réduction de dimension',
+        },
+        {
+          language: 'en',
+          words: [
+            '**dimensionality reduction**',
+            'The **dimension** ',
+            '**principal component**',
+            'from dimension 3 to dimension 2',
+          ],
+          summary: 'Dimensionality reduction',
+        },
+      ] as const,
+      ({ language, words, summary }) => {
+        Array.forEach(words, word =>
+          expect(pcaArticle.body[language], word).toContain(word),
+        )
+        expect(pcaArticle.summary[language]).toContain(summary)
+      },
+    )
+  })
+
   // The code that is published is the code that was run and tested.
   test.for([
     { name: 'XOR', article: xorArticle, atLeast: 8 },

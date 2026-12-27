@@ -729,8 +729,8 @@ export const ARTICLES: ReadonlyArray<Article> = [
       en: 'PCA: fewer numbers, almost the same data',
     },
     summary: {
-      fr: 'L’analyse en composantes principales, de la moyenne aux vecteurs propres : les rappels utiles, l’algorithme à la main, puis des manchots et des chiffres.',
-      en: 'Principal component analysis, from the mean to the eigenvectors: the basics it needs, the algorithm by hand, then penguins and handwritten digits.',
+      fr: 'La réduction de dimension par l’analyse en composantes principales (ACP) : les rappels utiles, l’algorithme à la main, puis des manchots et des chiffres.',
+      en: 'Dimensionality reduction with principal component analysis (PCA): the basics it needs, the algorithm by hand, then penguins and handwritten digits.',
     },
     datePublished: '2026-12-27',
     body: {

@@ -1,6 +1,6 @@
 An image of 8 by 8 pixels is 64 numbers. For a handwritten digit, most of them are useless: the edges are often blank, and a pixel looks like its neighbours. With 16 well-chosen numbers, we can rebuild an image in which the digit is still recognisable. The whole question lies in "well-chosen".
 
-Answering it has been the job of **principal component analysis** (PCA, known in French as ACP, for *analyse en composantes principales*) since 1901. It looks for the directions along which data vary most, keeps the first ones and forgets the others. We will build it on five students and two grades, where everything can be computed by hand, then on ten students and three grades, after a refresher on the statistics and linear algebra it needs. Then we will apply it to 342 penguins and to 1797 handwritten digits. All the code is [on GitHub](https://github.com/hafeedtech/hafeed.tech/tree/main/packages/pca), the model of the digits is [on Hugging Face](https://huggingface.co/hafeedtech/pca-digits), and an [interactive demo](https://huggingface.co/spaces/hafeedtech/pca) lets you look for the axis yourself and rebuild digits.
+Answering it has been the job of **principal component analysis** (PCA, known in French as ACP, for *analyse en composantes principales*) since 1901. It is a method of **dimensionality reduction**: it describes the same data with fewer numbers. It looks for the directions along which data vary most, keeps the first ones and forgets the others. We will build it on five students and two grades, where everything can be computed by hand, then on ten students and three grades, after a refresher on the statistics and linear algebra it needs. Then we will apply it to 342 penguins and to 1797 handwritten digits. All the code is [on GitHub](https://github.com/hafeedtech/hafeed.tech/tree/main/packages/pca), the model of the digits is [on Hugging Face](https://huggingface.co/hafeedtech/pca-digits), and an [interactive demo](https://huggingface.co/spaces/hafeedtech/pca) lets you look for the axis yourself and rebuild digits.
 
 ## Five students, two grades
 
@@ -204,7 +204,7 @@ We will keep the small matrix for the computations by hand, and come back to the
 
 ### Vectors, dot product and projection
 
-A student is a point of the plane, or a **vector**: a list of two numbers. In the same way, an image of 64 pixels is a vector of $\mathbb{R}^{64}$. Nobody can draw that space, but the formulas are the same there as in the plane.
+A student is a point of the plane, or a **vector**: a list of two numbers. In the same way, an image of 64 pixels is a vector of $\mathbb{R}^{64}$. Nobody can draw that space, but the formulas are the same there as in the plane. The **dimension** of a space is the number of coordinates it takes to place a point in it: 2 for the plane, 64 for the space of the images.
 
 The **dot product** of two vectors multiplies their coordinates pair by pair and adds up the results. The **norm** of a vector is its length, given by the Pythagorean theorem:
 
@@ -312,6 +312,8 @@ $$
 
 No direction does better than $\lambda_1$, and $u = e_1$ reaches it. **The first axis is the eigenvector of the largest eigenvalue, and that value is the variance it carries.** The same reasoning, restricted to the directions perpendicular to $e_1$, gives $e_2$ for the second axis, and so on.
 
+This is where the method gets its name. The scores along the first axis form a new variable, the first **principal component**; those along the second form the second one. The axis itself is often called a "component" too. We will say "axis" for the direction and "score" for the number. To reduce the dimension is to keep the first axes, and one score per axis.
+
 The sum of the eigenvalues equals the sum of the original variances: here, $12 + 2 = 10 + 4 = 14$. PCA neither creates nor loses variance, it shares it out differently. The first axis carries $\frac{12}{14} \approx 86$% of it, against 71% for the mathematics grade alone.
 
 ```plot title="The five students and their first axis" alt="A cloud of five points, with mathematics across and physics upwards. A rising line goes through the mean point (12, 11), with a slope of one half. From each student, a dotted segment perpendicular to the line meets it at a hollow point, their projection. Student A, at (8, 9), is exactly on the line. The projections of the others are (10.8, 10.4), (11.6, 10.8), (13.2, 11.6) and (16.4, 13.2)."
@@ -350,7 +352,7 @@ This is not a linear regression. A regression measures the error vertically, bec
 
 We still have to find the eigenvectors without solving an equation of degree $d$. The method of **power iteration** fits in one sentence: take a random vector, multiply it by the matrix, bring it back to length 1, start again.
 
-Starting from $(1, 0)$, we get (0.928, 0.371), then (0.901, 0.435), then (0.895, 0.445). The eigenvector $e_1$ is already taking shape. The reason: at each multiplication, the component along $e_1$ is stretched 12 times and the one along $e_2$ only twice. The gap between them widens by a factor of 6 at every turn.
+Starting from $(1, 0)$, we get (0.928, 0.371), then (0.901, 0.435), then (0.895, 0.445). The eigenvector $e_1$ is already taking shape. The reason: at each multiplication, the part along $e_1$ is stretched 12 times and the one along $e_2$ only twice. The gap between them widens by a factor of 6 at every turn.
 
 ```python title="packages/pca/src/pca/by_hand.py"
 def normalize(u):
@@ -476,7 +478,7 @@ I (14, 11, 13)  scores  2.04  0.18  back to (13.6, 11.8, 13.0)
 J (15, 12, 13)  scores  3.27 -0.37  back to (14.8, 12.4, 13.0)
 ```
 
-The eigenvalues are 13, 7 and 2, and their sum is indeed $10 + 4 + 8 = 22$. The first axis has three positive coordinates: it is a general level again. The second sets French against the two scientific subjects. The third is the "profile" we met before, physics against mathematics, and it now carries only 9% of the variance. Without it, two numbers per student keep $\frac{20}{22} \approx 91$% of it, and the class fits in one drawing:
+The eigenvalues are 13, 7 and 2, and their sum is indeed $10 + 4 + 8 = 22$. The first axis has three positive coordinates: it is a general level again. The second sets French against the two scientific subjects. The third is the "profile" we met before, physics against mathematics, and it now carries only 9% of the variance. Without it, we go from dimension 3 to dimension 2. Two numbers per student still keep $\frac{20}{22} \approx 91$% of the variance, and the class fits in one drawing:
 
 ```plot title="Ten students, three subjects, two numbers" alt="Ten points, with the score on axis 1, the general level, across and the score on axis 2, French against science, upwards. F is alone on the far left, at (-7.3, 0). A is at the top left, at (-3.3, 3.7), and E at the bottom right, at (4.1, -2.9). H is at the very bottom, at (-1.6, -4.7). D and G are one and the same point, at (2.4, 2.2)."
 size: 640 480
@@ -676,7 +678,7 @@ An **autoencoder** is a network that must give back its input after passing it t
 
 ## In short
 
-- PCA replaces correlated variables with perpendicular axes, sorted from the one that varies most to the one that varies least.
+- PCA replaces correlated variables with perpendicular axes, sorted from the one that varies most to the one that varies least. Keeping only the first ones reduces the dimension.
 - These axes are the eigenvectors of the covariance matrix. Each eigenvalue is the variance carried by its axis.
 - Keeping the most variance and rebuilding with the least error are one and the same problem.
 - Always centre. Standardize when the units differ, or the variable with the largest numbers wins.
