@@ -1,6 +1,6 @@
 A large language model has hundreds of billions of parameters. The one in this article has nine. It can only do one thing, answer a question of logic that has four cases, but it learned to do it the way the large ones do: by making mistakes, measuring its error, and reducing it a little at every step.
 
-At this size, nothing is hidden. We can write down every formula, follow a computation by hand and read what the network has learned. We start with the perceptron, the artificial neuron of 1958, and with the small function that defeated it, XOR. We then build the network that succeeds, with its backpropagation, first without any library, then with MLX and PyTorch. The mathematics assumes you know what a derivative is; the rest is explained along the way. All the code is [on GitHub](https://github.com/hafeedtech/hafeed.tech/tree/main/packages/xor), and the two trained models are on Hugging Face: [xor-mlx](https://huggingface.co/hafeedtech/xor-mlx) and [xor-pytorch](https://huggingface.co/hafeedtech/xor-pytorch).
+At this size, nothing is hidden. We can write down every formula, follow a computation by hand and read what the network has learned. We start with the perceptron, the artificial neuron of 1958, and with the small function that defeated it, XOR. We then build the network that succeeds, with its backpropagation, first without any library, then with MLX and PyTorch. The mathematics assumes you know what a derivative is; the rest is explained along the way. All the code is [on GitHub](https://github.com/hafeedtech/hafeed.tech/tree/main/packages/xor), and the two trained models are on Hugging Face: [xor-mlx](https://huggingface.co/hafeedtech/xor-mlx) and [xor-pytorch](https://huggingface.co/hafeedtech/xor-pytorch). An [interactive demo](https://huggingface.co/spaces/hafeedtech/xor) lets you run the network in the browser, and train it again.
 
 ## The XOR function
 
@@ -438,7 +438,7 @@ label middle: (650, 0.075) seed 0: learned
 
 ### When learning gets stuck
 
-The second curve is the story of a failure. Same network, same code, same settings: only the initial weights differ, drawn with another **seed**. That network answers $(0, 0)$ and $(0, 1)$ correctly, and says "one chance in two" to the other two. It is stuck: sixty times more epochs change nothing, the loss approaches $\frac{\ln 2}{2} \approx 0.347$ and never goes lower.
+The second curve is the story of a failure. Same network, same code, same settings: only the initial weights differ, drawn with another **seed**. That network answers $(0, 0)$ and $(0, 1)$ correctly, and says "one chance in two" to the other two. It is stuck: sixty times more epochs change nothing, the loss approaches $\frac{\ln 2}{2} \approx 0.347$ and never goes lower. To watch it get stuck, choose seed 3 in the [demo](https://huggingface.co/spaces/hafeedtech/xor).
 
 Is that rare? No. Out of a thousand different starts, with the same settings:
 
