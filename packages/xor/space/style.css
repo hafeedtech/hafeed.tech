@@ -1,0 +1,613 @@
+:root {
+  color-scheme: light dark;
+  --canvas: #ffffff;
+  --ink: #0a0a0a;
+  --muted: #6e6e6e;
+  --line: rgb(10 10 10 / 0.14);
+  --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --sans:
+    'Inter Tight', Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --math: 'STIX Two Text', 'Cambria Math', Cambria, Georgia, serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --canvas: #0a0a0a;
+    --ink: #f2f2f2;
+    --muted: #8a8a8a;
+    --line: rgb(242 242 242 / 0.16);
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --canvas: #0a0a0a;
+  --ink: #f2f2f2;
+  --muted: #8a8a8a;
+  --line: rgb(242 242 242 / 0.16);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--canvas);
+  color: var(--ink);
+  font: 400 1rem/1.6 var(--sans);
+}
+
+main {
+  max-width: 64rem;
+  margin-inline: auto;
+  padding: 2.5rem 1.25rem 3rem;
+}
+
+h1,
+h2,
+p,
+figure {
+  margin: 0;
+}
+
+h1 {
+  font-size: clamp(1.75rem, 5vw, 2.5rem);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+
+h2 {
+  margin-bottom: 0.75rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+header p {
+  max-width: 38rem;
+  margin-top: 0.75rem;
+}
+
+section {
+  margin-top: 2.25rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--line);
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.hint {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* THE NETWORK */
+
+/* On a wide screen everything is in view while the network trains: the
+   network above its loss, its answers beside them. */
+@media (min-width: 860px) {
+  .panels {
+    display: grid;
+    grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    column-gap: 3rem;
+  }
+
+  .side {
+    grid-row: 1 / 3;
+    grid-column: 2;
+  }
+}
+
+.network {
+  position: relative;
+  container-type: inline-size;
+}
+
+.network svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.edge {
+  stroke: var(--muted);
+  fill: none;
+}
+
+.edge[data-negative] {
+  stroke-dasharray: 7 5;
+}
+
+.head {
+  fill: var(--muted);
+}
+
+.neuron {
+  fill: var(--canvas);
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+
+.neuron[data-on] {
+  fill: var(--ink);
+}
+
+.value,
+.weight {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  text-anchor: middle;
+  dominant-baseline: central;
+  fill: var(--ink);
+}
+
+.value {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.value[data-on] {
+  fill: var(--canvas);
+}
+
+.weight {
+  font-size: 14px;
+}
+
+.patch {
+  fill: var(--canvas);
+}
+
+.label {
+  font-size: 15px;
+  text-anchor: middle;
+  fill: var(--ink);
+}
+
+.role {
+  font-size: 14px;
+  font-weight: 600;
+  text-anchor: middle;
+  fill: var(--ink);
+}
+
+.label .symbol {
+  font-family: var(--math);
+  font-size: 18px;
+  font-style: italic;
+}
+
+@container (max-width: 420px) {
+  .value {
+    font-size: 18px;
+  }
+
+  .weight {
+    font-size: 17px;
+  }
+
+  .role {
+    font-size: 16px;
+  }
+
+  .label .symbol {
+    font-size: 21px;
+  }
+}
+
+/* The inputs are real buttons, laid over the drawing. */
+.input {
+  position: absolute;
+  left: 9.375%;
+  width: 14.583%;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--canvas);
+  color: var(--ink);
+  font: 600 1.25rem/1 var(--mono);
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+}
+
+.input[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--canvas);
+}
+
+.input:hover {
+  box-shadow: 0 0 0 5px var(--line);
+}
+
+#x1 {
+  top: 24.24%;
+}
+
+#x2 {
+  top: 71.21%;
+}
+
+.readout {
+  margin-top: 0.5rem;
+  font-size: 1.125rem;
+}
+
+.readout strong {
+  font-weight: 600;
+}
+
+/* THE TABLES */
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+th,
+td {
+  padding: 0.4rem 0.5rem;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+th {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+#cases tr[data-current] {
+  background: var(--line);
+  font-weight: 600;
+}
+
+.side h2:not(:first-child) {
+  margin-top: 2rem;
+}
+
+details {
+  margin-top: 1rem;
+}
+
+summary {
+  cursor: pointer;
+  font-size: 0.875rem;
+}
+
+details table {
+  max-width: 16rem;
+}
+
+#parameters {
+  max-width: 34rem;
+}
+
+/* Five columns of signed numbers, down to 320 px. */
+#parameters :is(th, td) {
+  padding-inline: 0 0.5rem;
+}
+
+#parameters td {
+  font-size: 0.875rem;
+}
+
+tbody th {
+  color: inherit;
+}
+
+/* THE PLANE */
+
+.plane-frame {
+  position: relative;
+  max-width: 18rem;
+  margin: 0 1rem 2rem 1.75rem;
+}
+
+.plane-frame canvas,
+.plane-frame svg {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+}
+
+.plane-frame svg {
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--line);
+}
+
+.switch {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.switch[data-dashed] {
+  stroke-dasharray: 6 4;
+}
+
+.point {
+  stroke: var(--ink);
+  stroke-width: 2;
+  fill: var(--canvas);
+}
+
+.point[data-one] {
+  fill: var(--ink);
+}
+
+.halo {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+
+/* The point read, when it is not the current input: a cross. */
+.mark {
+  position: absolute;
+  width: 23px;
+  height: 23px;
+  background:
+    linear-gradient(var(--ink), var(--ink)) center / 1.5px 100% no-repeat,
+    linear-gradient(var(--ink), var(--ink)) center / 100% 1.5px no-repeat;
+  transform: translate(-50%, 50%);
+}
+
+.tick,
+.name {
+  position: absolute;
+  font-size: 0.75rem;
+  line-height: 1;
+  color: var(--muted);
+}
+
+.tick {
+  font-family: var(--mono);
+}
+
+.x0,
+.x1 {
+  top: calc(100% + 0.5rem);
+  transform: translateX(-50%);
+}
+
+.x0,
+.y0 {
+  --at: 25%;
+}
+
+.x1,
+.y1 {
+  --at: 75%;
+}
+
+.x0,
+.x1 {
+  left: var(--at);
+}
+
+.y0,
+.y1 {
+  right: calc(100% + 0.5rem);
+  bottom: var(--at);
+  transform: translateY(50%);
+}
+
+.nx {
+  top: calc(100% + 0.5rem);
+  right: 0;
+}
+
+.ny {
+  top: 0;
+  right: calc(100% + 0.5rem);
+}
+
+.plane-readout {
+  min-height: 1.6em;
+  font: 500 0.8125rem/1.6 var(--mono);
+}
+
+.legend {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  gap: 0.25rem 1rem;
+  margin: 0.25rem 0 0.5rem;
+  padding: 0;
+  font-size: 0.8125rem;
+  list-style: none;
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.key {
+  flex: none;
+  width: 0.625rem;
+  height: 0.625rem;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+}
+
+.key.dot {
+  background: var(--ink);
+}
+
+.key.line {
+  width: 1.25rem;
+  height: 0;
+  border-width: 1.5px 0 0;
+  border-radius: 0;
+}
+
+.key.dashed {
+  border-top-style: dashed;
+}
+
+/* THE TRAINING */
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+  margin-bottom: 0.5rem;
+}
+
+.controls input,
+.controls button {
+  min-height: 2.5rem;
+  padding: 0.25rem 1rem;
+  border: 1px solid var(--ink);
+  border-radius: 0;
+  background: var(--canvas);
+  color: var(--ink);
+  font: 500 0.9375rem/1 var(--sans);
+}
+
+.controls input {
+  width: 8rem;
+  padding-inline: 0.75rem;
+  font-family: var(--mono);
+}
+
+.controls button {
+  cursor: pointer;
+}
+
+.controls button[type='submit'] {
+  background: var(--ink);
+  color: var(--canvas);
+}
+
+.controls button[aria-disabled='true'] {
+  border-color: var(--line);
+  color: var(--muted);
+  cursor: default;
+}
+
+.loss {
+  margin-top: 1.5rem;
+}
+
+.loss-title {
+  margin-bottom: 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.loss-frame {
+  position: relative;
+  height: clamp(10rem, 24vw, 14rem);
+  margin: 0 0.75rem 2rem 2.25rem;
+}
+
+.loss-frame svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.loss-frame path,
+.loss-frame line {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+.loss-frame .curve {
+  stroke: var(--ink);
+  stroke-width: 2px;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.loss-frame .reference {
+  stroke: var(--muted);
+  stroke-width: 1.5px;
+  stroke-dasharray: 6 4;
+}
+
+.loss-frame .crosshair {
+  stroke: var(--muted);
+}
+
+.coin {
+  position: absolute;
+  top: 30.7%;
+  right: 0;
+  padding-bottom: 0.35rem;
+  font-size: 0.75rem;
+  line-height: 1;
+  color: var(--muted);
+  transform: translateY(-100%);
+}
+
+.tooltip {
+  position: absolute;
+  top: 0;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--line);
+  background: var(--canvas);
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.tooltip strong {
+  display: block;
+  font-family: var(--mono);
+}
+
+.verdict {
+  min-height: 3.2em;
+}
+
+footer {
+  margin-top: 2.25rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.875rem;
+}
+
+/* A background is dropped in forced colours: what is on keeps its own. */
+@media (forced-colors: active) {
+  .input[aria-pressed='true'],
+  .key.dot {
+    forced-color-adjust: none;
+    background: CanvasText;
+    color: Canvas;
+  }
+}

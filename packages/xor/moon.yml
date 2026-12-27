@@ -13,12 +13,19 @@ fileGroups:
     - 'src/**/*'
     - 'tests/**/*'
     - 'models/**/*'
+    - 'space/**/*'
     - 'pyproject.toml'
     - 'uv.lock'
 
 tasks:
   test:
     command: 'uv run pytest'
+    inputs:
+      - '@group(sources)'
+
+  # The page of the demo against the Python code: needs node, not uv.
+  test-space:
+    command: 'node --test tests/space.test.mjs'
     inputs:
       - '@group(sources)'
 

@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>XOR, in nine parameters</title>
+    <meta
+      name="description"
+      content="A neural network of nine parameters learns XOR in your browser: change its inputs, read its weights, train it again."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230a0a0a'/%3E%3Cpath d='M16 6a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM16 6v20M6 16h20' fill='none' stroke='white' stroke-width='2.5'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>XOR, in nine parameters</h1>
+        <p>
+          A very small neural network that has learned “one or the other, but
+          not both”. Click the inputs to run it, then train it again from
+          another start.
+        </p>
+      </header>
+
+      <div class="panels">
+        <section class="run" aria-labelledby="run-title">
+          <h2 id="run-title">Run it</h2>
+          <div class="network" id="network">
+            <svg viewBox="0 0 480 330" aria-hidden="true"></svg>
+            <button type="button" id="x1" class="input"></button>
+            <button type="button" id="x2" class="input"></button>
+          </div>
+          <p class="readout" id="readout"></p>
+          <p class="hint">
+            A filled circle is on. The thicker the arrow, the larger the weight;
+            dashed, it is negative.
+          </p>
+          <details>
+            <summary>The nine parameters in numbers</summary>
+            <table id="parameters">
+              <thead>
+                <tr>
+                  <th scope="col">Neuron</th>
+                  <th scope="col">First weight</th>
+                  <th scope="col">Second weight</th>
+                  <th scope="col">Bias</th>
+                  <th scope="col" id="value-at"></th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </details>
+        </section>
+
+        <section class="train" aria-labelledby="train-title">
+          <h2 id="train-title">Train it again</h2>
+          <form class="controls" id="controls">
+            <label for="seed">Seed</label>
+            <input
+              id="seed"
+              type="number"
+              min="0"
+              max="4294967295"
+              step="1"
+              value="0"
+              required
+            />
+            <button type="submit" id="train">Train</button>
+            <button type="button" id="random">Random seed</button>
+            <button type="button" id="pause" aria-disabled="true">Pause</button>
+          </form>
+          <p class="hint">
+            The seed draws the nine initial weights. Seed 0 is the published
+            model. Seed 3 gets stuck.
+          </p>
+
+          <figure class="loss">
+            <p class="loss-title">Loss, epoch by epoch</p>
+            <div class="loss-frame" id="loss">
+              <svg
+                viewBox="0 0 1000 1000"
+                preserveAspectRatio="none"
+                role="img"
+              ></svg>
+              <span class="coin">0.693: a coin flip</span>
+              <div class="tooltip" hidden></div>
+            </div>
+            <figcaption class="verdict" id="verdict"></figcaption>
+          </figure>
+
+          <details>
+            <summary>The loss in numbers</summary>
+            <table id="numbers">
+              <thead>
+                <tr>
+                  <th scope="col">Epoch</th>
+                  <th scope="col">Loss</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </details>
+        </section>
+
+        <section class="side" aria-label="Its answers">
+          <h2>The four cases</h2>
+          <table id="cases">
+            <thead>
+              <tr>
+                <th scope="col">x₁</th>
+                <th scope="col">x₂</th>
+                <th scope="col">XOR</th>
+                <th scope="col">Answer</th>
+                <th scope="col">Right?</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+
+          <h2>What it sees</h2>
+          <figure class="plane">
+            <div
+              class="plane-frame"
+              id="plane"
+              tabindex="0"
+              role="slider"
+              aria-label="Point of the plane"
+              aria-describedby="plane-hint"
+              aria-valuemin="-0.5"
+              aria-valuemax="1.5"
+            >
+              <canvas width="80" height="80" aria-hidden="true"></canvas>
+              <svg viewBox="0 0 200 200" aria-hidden="true"></svg>
+              <span class="mark" hidden></span>
+              <span class="tick x0">0</span><span class="tick x1">1</span>
+              <span class="tick y0">0</span><span class="tick y1">1</span>
+              <span class="name nx">x₁</span><span class="name ny">x₂</span>
+            </div>
+            <figcaption>
+              <p id="plane-readout" class="plane-readout"></p>
+              <ul class="legend">
+                <li><i class="key dot"></i>XOR is 1</li>
+                <li><i class="key ring"></i>XOR is 0</li>
+                <li><i class="key line"></i>where h₁ switches</li>
+                <li><i class="key line dashed"></i>where h₂ switches</li>
+              </ul>
+              <p class="hint" id="plane-hint">
+                The lighter the area, the closer to 1. Point at it, or focus it
+                and press the arrow keys, to read the answer anywhere.
+              </p>
+            </figcaption>
+          </figure>
+        </section>
+      </div>
+
+      <footer>
+        <p>
+          Every formula is explained in
+          <a
+            href="https://hafeed.tech/writing/from-the-perceptron-to-xor/"
+            target="_blank"
+            rel="noopener"
+            >From the perceptron to XOR<span class="sr-only">
+              (opens in a new tab)</span
+            ></a
+          >. The models:
+          <a
+            href="https://huggingface.co/hafeedtech/xor-mlx"
+            target="_blank"
+            rel="noopener"
+            >MLX<span class="sr-only"> (opens in a new tab)</span></a
+          >
+          and
+          <a
+            href="https://huggingface.co/hafeedtech/xor-pytorch"
+            target="_blank"
+            rel="noopener"
+            >PyTorch<span class="sr-only"> (opens in a new tab)</span></a
+          >.
+          <a
+            href="https://github.com/hafeedtech/hafeed.tech/tree/main/packages/xor"
+            target="_blank"
+            rel="noopener"
+            >The code<span class="sr-only"> (opens in a new tab)</span></a
+          >. Everything runs in this page.
+        </p>
+      </footer>
+      <p class="sr-only" role="status" id="status"></p>
+    </main>
+  </body>
+</html>
