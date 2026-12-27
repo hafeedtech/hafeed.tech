@@ -114,10 +114,14 @@ const xorArticle = ARTICLES.find(
   article => article.slug === 'from-the-perceptron-to-xor',
 )!
 
-// The Python package the article on XOR quotes, by path in the repository.
-const XOR_SOURCES = new Map(
+const pcaArticle = ARTICLES.find(
+  article => article.slug === 'principal-component-analysis',
+)!
+
+// The Python packages the articles quote, by path in the repository.
+const PYTHON_SOURCES = new Map(
   Object.entries(
-    import.meta.glob<string>('../../../packages/xor/src/xor/*.py', {
+    import.meta.glob<string>('../../../packages/*/src/*/*.py', {
       query: '?raw',
       import: 'default',
       eager: true,
@@ -280,6 +284,7 @@ describe('grid', () => {
       '/technologies',
       '/clients',
       '/writing',
+      '/writing/principal-component-analysis',
       '/writing/from-the-perceptron-to-xor',
       '/writing/irrational-numbers-and-the-golden-ratio',
       '/writing/from-the-factorial-to-the-riemann-hypothesis',
@@ -1507,23 +1512,65 @@ describe('articles', () => {
     })
   })
 
-  // The code that is published is the code that was run and tested.
-  test('the code of the article on XOR is copied from its package', () => {
+  test('the article on PCA has its formulas, its plots and its links', () => {
     Array.forEach(['fr', 'en'] as const, language => {
-      const quoted = Array.flatMap(
-        parseArticle(xorArticle.body[language]),
-        block =>
-          block._tag === 'CodeBlock' && block.language === 'python'
-            ? [block]
-            : [],
+      const body = pcaArticle.body[language]
+      const blocks = parseArticle(body)
+      const count = (tag: Block['_tag']) =>
+        Array.filter(blocks, block => block._tag === tag).length
+      expect(count('Plot'), language).toBe(9)
+      expect(count('Table'), language).toBe(3)
+      expect(count('Math'), language).toBeGreaterThanOrEqual(15)
+      Array.forEach(
+        [
+          'https://github.com/hafeedtech/hafeed.tech/tree/main/packages/pca',
+          'https://huggingface.co/hafeedtech/pca-digits',
+          'https://huggingface.co/spaces/hafeedtech/pca',
+        ],
+        url => expect(body, `${url} (${language})`).toContain(`](${url})`),
       )
-      expect(quoted.length, language).toBeGreaterThanOrEqual(8)
-      Array.forEach(quoted, ({ title, code }) => {
-        const path = Option.getOrElse(title, () => 'untitled')
-        expect(XOR_SOURCES.get(path), `${path} (${language})`).toContain(code)
-      })
+      Array.forEach(
+        [
+          // The normal law, and a matrix of three subjects.
+          '\\exp',
+          '\\begin{pmatrix} 10 & 4 & 2 \\\\ 4 & 4 & 1 \\\\ 2 & 1 & 8 \\end{pmatrix}',
+          '\\begin{pmatrix}',
+          '\\lambda',
+          '\\top',
+          '\\lVert',
+          '\\forall',
+        ],
+        notation =>
+          expect(body, `${notation} (${language})`).toContain(notation),
+      )
     })
   })
+
+  // The code that is published is the code that was run and tested.
+  test.for([
+    { name: 'XOR', article: xorArticle, atLeast: 8 },
+    { name: 'PCA', article: pcaArticle, atLeast: 5 },
+  ])(
+    'the code of the article on $name is copied from its package',
+    ({ article, atLeast }) => {
+      Array.forEach(['fr', 'en'] as const, language => {
+        const quoted = Array.flatMap(
+          parseArticle(article.body[language]),
+          block =>
+            block._tag === 'CodeBlock' && block.language === 'python'
+              ? [block]
+              : [],
+        )
+        expect(quoted.length, language).toBeGreaterThanOrEqual(atLeast)
+        Array.forEach(quoted, ({ title, code }) => {
+          const path = Option.getOrElse(title, () => 'untitled')
+          expect(PYTHON_SOURCES.get(path), `${path} (${language})`).toContain(
+            code,
+          )
+        })
+      })
+    },
+  )
 
   test('the Markdown version describes a diagram instead of drawing it', () => {
     const article = ARTICLES.find(
