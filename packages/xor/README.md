@@ -50,11 +50,11 @@ Python, which `moon run xor:test-space` checks. To open it:
 python3 -m http.server 4200 --bind 127.0.0.1 -d space
 ```
 
-It is made to be published as a Hugging Face Space, whose card is
-`space/README.md`:
+It is published as a Hugging Face Space,
+[hafeedtech/xor](https://huggingface.co/spaces/hafeedtech/xor), whose card is
+`space/README.md`. After a change:
 
 ```bash
-hf repos create hafeedtech/xor --type space --sdk static
 hf upload hafeedtech/xor space . --type space
 ```
 

@@ -1,6 +1,6 @@
 Un grand modèle de langage a des centaines de milliards de paramètres. Celui de cet article en a neuf. Il ne sait faire qu'une chose, répondre à une question de logique à quatre cas, mais il l'a apprise comme les grands : en se trompant, en mesurant son erreur, et en la réduisant un peu à chaque pas.
 
-À cette taille, rien n'est caché. On peut écrire toutes les formules, suivre un calcul à la main et lire ce que le réseau a appris. Nous partirons du perceptron, le neurone artificiel de 1958, et de la petite fonction qui l'a mis en échec, XOR. Nous construirons ensuite le réseau qui réussit, avec sa rétropropagation, d'abord sans bibliothèque, puis avec MLX et PyTorch. Les mathématiques demandent de savoir ce qu'est une dérivée ; le reste est expliqué en route. Tout le code est [sur GitHub](https://github.com/hafeedtech/hafeed.tech/tree/main/packages/xor), et les deux modèles entraînés sont sur Hugging Face : [xor-mlx](https://huggingface.co/hafeedtech/xor-mlx) et [xor-pytorch](https://huggingface.co/hafeedtech/xor-pytorch).
+À cette taille, rien n'est caché. On peut écrire toutes les formules, suivre un calcul à la main et lire ce que le réseau a appris. Nous partirons du perceptron, le neurone artificiel de 1958, et de la petite fonction qui l'a mis en échec, XOR. Nous construirons ensuite le réseau qui réussit, avec sa rétropropagation, d'abord sans bibliothèque, puis avec MLX et PyTorch. Les mathématiques demandent de savoir ce qu'est une dérivée ; le reste est expliqué en route. Tout le code est [sur GitHub](https://github.com/hafeedtech/hafeed.tech/tree/main/packages/xor), et les deux modèles entraînés sont sur Hugging Face : [xor-mlx](https://huggingface.co/hafeedtech/xor-mlx) et [xor-pytorch](https://huggingface.co/hafeedtech/xor-pytorch). Une [démo interactive](https://huggingface.co/spaces/hafeedtech/xor) permet de faire tourner le réseau dans le navigateur, et de l'entraîner à nouveau.
 
 ## La fonction XOR
 
@@ -438,7 +438,7 @@ label middle: (650, 0.075) graine 0 : appris
 
 ### Quand l'apprentissage se bloque
 
-La seconde courbe raconte un échec. Même réseau, même code, mêmes réglages : seuls changent les poids de départ, tirés avec une autre **graine** (seed). Ce réseau-là répond juste à $(0, 0)$ et à $(0, 1)$, et dit « une chance sur deux » aux deux autres. Il est coincé : soixante fois plus d'époques n'y changent rien, la perte s'approche de $\frac{\ln 2}{2} \approx 0{,}347$ sans jamais descendre plus bas.
+La seconde courbe raconte un échec. Même réseau, même code, mêmes réglages : seuls changent les poids de départ, tirés avec une autre **graine** (seed). Ce réseau-là répond juste à $(0, 0)$ et à $(0, 1)$, et dit « une chance sur deux » aux deux autres. Il est coincé : soixante fois plus d'époques n'y changent rien, la perte s'approche de $\frac{\ln 2}{2} \approx 0{,}347$ sans jamais descendre plus bas. Pour le voir se bloquer, choisissez la graine 3 dans la [démo](https://huggingface.co/spaces/hafeedtech/xor).
 
 Est-ce rare ? Non. Sur mille départs différents, à réglages égaux :
 

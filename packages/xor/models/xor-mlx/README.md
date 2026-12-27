@@ -17,6 +17,9 @@ which explains it line by line. The code is on
 the same network trained with PyTorch is
 [xor-pytorch](https://huggingface.co/hafeedtech/xor-pytorch).
 
+**[Try it in your browser](https://huggingface.co/spaces/hafeedtech/xor)**: change the inputs, read
+the weights, and train the network again from another start.
+
 | x1  | x2  | XOR | Answer of the model |
 | --- | --- | --- | ------------------- |
 | 0   | 0   | 0   | 0.010               |
