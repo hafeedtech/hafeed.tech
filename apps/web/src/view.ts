@@ -1197,6 +1197,9 @@ const plotView = (
                   .attr('width', `${band.width}`)
                   .attr('height', `${plot.height}`),
               ),
+              Array.map(plot.areas, area =>
+                h.path.class('plot-under').attr('d', area),
+              ),
               h.path.class('plot-grid').attr('d', plot.grid),
               h.path.class('plot-axis').attr('d', plot.axes),
               Array.map(plot.rules, rule =>
@@ -1211,6 +1214,10 @@ const plotView = (
                   .attr('data-stroke', curve.stroke)
                   .attr('d', curve.path),
               ),
+              Array.flatMap(plot.spans, span => [
+                h.path.class('plot-span').attr('d', span.path),
+                h.path.class('plot-span-heads').attr('d', span.heads),
+              ]),
             ),
           Array.map(plot.xTicks, tick =>
             h.span

@@ -246,6 +246,93 @@ describe('plots', () => {
     ])
   })
 
+  // An area under a density is a probability: it stops at the curve.
+  test('an area lies between the axis and its curve, between two values', () => {
+    const { areas, errors } = parsePlot([
+      'size: 600 300',
+      'x: 0 6',
+      'y: 0 3',
+      'area: x / 2 | 2 4',
+    ])
+    expect(errors).toEqual([])
+    expect(areas).toHaveLength(1)
+    const outline = (areas[0] ?? '').match(/-?[\d.]+ -?[\d.]+/g) ?? []
+    // Up from the axis, along the curve, and back down to the axis.
+    expect(outline[0]).toBe('200 300')
+    expect(outline[1]).toBe('200 200')
+    expect(outline).toContain('300 150')
+    expect(outline[outline.length - 2]).toBe('400 100')
+    expect(outline[outline.length - 1]).toBe('400 300')
+    expect(areas[0]).toMatch(/Z$/)
+  })
+
+  test('an area stays inside the plot, on both sides of the axis', () => {
+    const { areas } = parsePlot([
+      'size: 400 400',
+      'x: -2 2',
+      'y: -1 1',
+      'area: x',
+    ])
+    const heights = Array.from(
+      (areas[0] ?? '').matchAll(/[\d.]+ (-?[\d.]+)/g),
+      match => Number(match[1]),
+    )
+    expect(Math.min(...heights)).toBe(0)
+    expect(Math.max(...heights)).toBe(400)
+    // It rests on the axis, not on the bottom of the plot.
+    expect(heights[0]).toBe(200)
+  })
+
+  test('a span is a distance: a line with an arrow head at each end', () => {
+    const { spans, errors } = parsePlot([
+      'size: 600 300',
+      'x: 0 6',
+      'y: 0 3',
+      'span: (1, 1) (3, 1)',
+      'span: (5, 1) (5, 2)',
+    ])
+    expect(errors).toEqual([])
+    // The tips are at the points; the line stops at the base of the heads.
+    expect(spans).toEqual([
+      {
+        path: 'M112 200L288 200',
+        heads: 'M100 200L112 195L112 205ZM300 200L288 205L288 195Z',
+      },
+      {
+        path: 'M500 188L500 112',
+        heads: 'M500 200L495 188L505 188ZM500 100L505 112L495 112Z',
+      },
+    ])
+  })
+
+  test('an area or a span that cannot be drawn is an error', () => {
+    const lines = [
+      'area: foo(x)',
+      'area: x | 2 1',
+      'area: ln(x) | 0 1',
+      'area dashed: x',
+      'span: (0, 0)',
+      'span: (0, 0) (0, 0)',
+      // Shorter than its two heads.
+      'span: (0, 0) (0.05, 0)',
+      'span: (0, 0) (1, 1) (2, 2)',
+      'span: (0, 0) here (1, 1)',
+    ]
+    const { areas, spans, errors } = parsePlot(['x: 0 2', 'y: -1 2', ...lines])
+    expect(errors).toEqual(lines)
+    expect([...areas, ...spans]).toEqual([])
+  })
+
+  test('the numbers of an area and of a span are part of the shape', () => {
+    const shapeOf = (line: string) =>
+      plotShape(parsePlot(['x: 0 2', 'y: 0 2', line]))
+    expect(shapeOf('area: x | 0 1')).not.toEqual(shapeOf('area: x | 0 2'))
+    expect(shapeOf('area: x')).not.toEqual(shapeOf('area: x / 2'))
+    expect(shapeOf('span: (0, 0) (1, 1)')).not.toEqual(
+      shapeOf('span: (0, 0) (1, 2)'),
+    )
+  })
+
   test('a third curve can be dotted; an unknown stroke is an error', () => {
     const three = parsePlot([
       'x: 0 1',

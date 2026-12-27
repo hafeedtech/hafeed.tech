@@ -2055,9 +2055,20 @@ body {
     vector-effect: non-scaling-stroke;
   }
 
-  .plot-band {
+  .plot-band,
+  .plot-svg .plot-under {
     fill: var(--ink);
     fill-opacity: 0.14;
+  }
+
+  /* A distance: a double arrow. */
+  .plot-span {
+    stroke: var(--ink);
+    stroke-width: 1.5px;
+  }
+
+  .plot-svg .plot-span-heads {
+    fill: var(--ink);
   }
 
   .plot-grid {

@@ -1582,6 +1582,24 @@ describe('articles', () => {
     })
   })
 
+  // A probability is an area under the curve, and a standard deviation a
+  // distance: neither is a band as high as the plot.
+  test('the Gaussian of the article on PCA shows an area and distances', () => {
+    Array.forEach(['fr', 'en'] as const, language => {
+      const gaussian = parseArticle(pcaArticle.body[language]).find(
+        block => block._tag === 'Plot',
+      )
+      expect(gaussian?._tag, language).toBe('Plot')
+      if (gaussian?._tag === 'Plot') {
+        const { areas, spans, bands } = gaussian.plot
+        expect(bands, language).toHaveLength(0)
+        expect(areas, language).toHaveLength(1)
+        // One standard deviation on each side of the mean.
+        expect(spans, language).toHaveLength(2)
+      }
+    })
+  })
+
   // What the method is for, in the words people look for.
   test('the article on PCA says what it reduces', () => {
     Array.forEach(

@@ -57,23 +57,25 @@ $$
 
 Cette **densité** ne donne pas la probabilité d'une valeur, mais celle d'un intervalle : c'est l'aire sous la courbe entre ses deux bornes. L'aire totale vaut 1. Supposons que les notes de mathématiques suivent cette loi, et estimons $\mu$ par la moyenne, 12, et $\sigma^2$ par la variance, 10 :
 
-```plot title="La moyenne et l'écart-type sur une gaussienne" alt="Une courbe en cloche, avec la note de mathématiques en abscisse, de 2 à 22, et la densité en ordonnée. Son sommet, à environ 0,126, est au-dessus de la moyenne, 12, marquée par un trait vertical. Une bande teintée va de 8,8 à 15,2, soit un écart-type de 3,2 de chaque côté de la moyenne, et contient 68 % de l'aire. Un trait horizontal en tirets, de la moyenne au bord de la bande, marque cet écart-type. Sur l'axe, cinq points pleins marquent les notes des élèves : 8, 10, 12, 14 et 16. Trois sont dans la bande."
+```plot title="La moyenne et l'écart-type sur une gaussienne" alt="Une courbe en cloche, avec la note de mathématiques en abscisse, de 2 à 22, et la densité en ordonnée. Son sommet, à environ 0,126, est au-dessus de la moyenne, 12, marquée par un trait vertical. Deux doubles flèches horizontales partent de la moyenne et rejoignent la courbe, l'une à gauche, à 8,8, l'autre à droite, à 15,2 : chacune mesure un écart-type, 3,2. Entre ces deux valeurs, l'aire sous la courbe est teintée ; elle vaut 68 % de l'aire totale. Sur l'axe, cinq points pleins marquent les notes des élèves : 8, 10, 12, 14 et 16. Trois sont dans la partie teintée."
 size: 640 360
 x: 2 22 | note de mathématiques
 y: 0 0.15 | densité
-xticks: 4 8 12 16 20
+xticks: 4 8.838=8,8 12 15.162=15,2 20
 yticks: 0 0.05=0,05 0.1=0,1
-band: 8.838 15.162
+area: exp(-(x - 12)^2 / 20) / sqrt(20 * pi) | 8.838 15.162
 vline dotted: 12
 curve: exp(-(x - 12)^2 / 20) / sqrt(20 * pi)
-line dashed: (12, 0.0765) (15.162, 0.0765)
+span: (8.838, 0.0765) (12, 0.0765)
+span: (12, 0.0765) (15.162, 0.0765)
 dots: (8, 0) (10, 0) (12, 0) (14, 0) (16, 0)
 label middle: (12, 0.137) moyenne : 12
+label end: (8.3, 0.0765) écart-type : 3,2
 label: (15.7, 0.0765) écart-type : 3,2
-label middle: (12, 0.03) 68 %
+label middle: (12, 0.03) 68 % de l'aire
 ```
 
-La courbe est le mécanisme supposé, les cinq points sont l'échantillon. L'espérance est le centre de la cloche. L'écart-type va du centre au point d'inflexion, là où la courbe, d'abord bombée, commence à se creuser. Sur une gaussienne, environ 68 % des valeurs sont à moins d'un écart-type du centre, et 95 % à moins de deux.
+La courbe est le mécanisme supposé, les cinq points sont l'échantillon. L'espérance est le centre de la cloche. L'écart-type va du centre au point d'inflexion, là où la courbe, d'abord bombée, commence à se creuser : c'est la longueur de chaque flèche. L'aire teintée est la probabilité d'être à moins d'un écart-type du centre, donc d'avoir ici une note entre 8,8 et 15,2. Elle vaut environ 68 % sur toute gaussienne, et 95 % à moins de deux écarts-types.
 
 La variance règle la largeur. Comme l'aire reste égale à 1, une cloche plus large est aussi plus basse :
 
