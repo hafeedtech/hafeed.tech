@@ -1351,6 +1351,42 @@ describe('articles', () => {
     })
   })
 
+  // The space that ties a French sign to its word is a no-break space, or the
+  // sign can start or end a line on its own.
+  test('a French sign is never cut from its word at the end of a line', () => {
+    Array.forEach(ARTICLES, article => {
+      parseArticle(article.body.fr).forEach(block => {
+        const texts =
+          block._tag === 'Paragraph' ||
+          block._tag === 'Quote' ||
+          block._tag === 'Heading'
+            ? [block.inlines]
+            : block._tag === 'List'
+              ? block.items
+              : block._tag === 'Table'
+                ? [block.header, ...block.rows].flat()
+                : []
+        const shown = texts.map(inlines =>
+          inlines
+            // Code and formulas keep the spaces they were written with.
+            .map(inline =>
+              inline._tag === 'Code' || inline._tag === 'Math'
+                ? '…'
+                : inline.text,
+            )
+            .join(''),
+        )
+        const caption = 'title' in block ? Option.toArray(block.title) : []
+        ;[...shown, ...caption].forEach(text => {
+          expect(
+            text.match(/.{0,20} [:;?!»%]|« .{0,20}/g) ?? [],
+            `${article.slug}: write a no-break space`,
+          ).toEqual([])
+        })
+      })
+    })
+  })
+
   // A formula in a sentence cannot be cut at the end of a line: a long one
   // is wider than a phone, and the whole page then scrolls sideways.
   test('a formula inside a sentence is short enough for a phone', () => {
