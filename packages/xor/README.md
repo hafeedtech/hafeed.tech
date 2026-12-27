@@ -19,6 +19,7 @@ src/xor/compare.py       the three losses side by side
 src/xor/seeds.py         how many starts learn XOR, out of 1000, and how
 src/xor/export.py        writes models/
 models/                  the files published on Hugging Face
+space/                   the demo: the network, run and trained in a web page
 ```
 
 ## Running it
@@ -38,6 +39,24 @@ uv run pytest
 ```
 
 `moon run xor:test` and `moon run xor:lint` run the checks from the root.
+
+## The demo
+
+`space/` is a static page, with no build and no library: `network.js` computes
+the network, `app.js` draws it. A seed gives there the same numbers as in
+Python, which `moon run xor:test-space` checks. To open it:
+
+```bash
+python3 -m http.server 4200 --bind 127.0.0.1 -d space
+```
+
+It is made to be published as a Hugging Face Space, whose card is
+`space/README.md`:
+
+```bash
+hf repos create hafeedtech/xor --type space --sdk static
+hf upload hafeedtech/xor space . --type space
+```
 
 ## Publishing the models
 
