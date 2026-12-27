@@ -555,6 +555,37 @@ describe('delimiters and tables', () => {
       },
     ])
   })
+
+  test('a matrix is rows of cells between parentheses', () => {
+    expect(
+      display('\\begin{pmatrix} 10 & 4 \\\\ 4 & -x \\end{pmatrix}'),
+    ).toEqual([
+      {
+        _tag: 'Fenced',
+        open: Option.some('paren-open'),
+        close: Option.some('paren-close'),
+        nodes: [
+          {
+            _tag: 'Table',
+            kind: 'pmatrix',
+            columns: 2,
+            rows: [
+              [[text('10')], [text('4')]],
+              [[text('4')], [text('−'), italic('x')]],
+            ],
+          },
+        ],
+      },
+    ])
+    expect(
+      mathText(display('\\begin{pmatrix} 10 & 4 \\\\ 4 & 4 \\end{pmatrix}')),
+    ).toBe('(10 4; 4 4)')
+  })
+
+  test('a norm and a transpose', () => {
+    expect(mathText(inline('\\lVert u \\rVert = 1'))).toBe('‖u‖ = 1')
+    expect(mathText(inline('u^\\top C u'))).toBe('u^⊤ Cu')
+  })
 })
 
 describe('what is not understood', () => {
@@ -819,6 +850,7 @@ describe('properties of the reader', () => {
     '\\left( @ \\right)',
     '\\begin{cases} 1 & @ \\\\ 2 \\end{cases}',
     '\\begin{aligned} x &= @ \\end{aligned}',
+    '\\begin{pmatrix} 1 & @ \\\\ 2 & 3 \\end{pmatrix}',
   ])
 
   it.prop(

@@ -10,6 +10,8 @@ import generativeAiEn from './articles/generative-ai-without-the-hype.en.md?raw'
 import generativeAiFr from './articles/generative-ai-without-the-hype.fr.md?raw'
 import irrationalNumbersEn from './articles/irrational-numbers-and-the-golden-ratio.en.md?raw'
 import irrationalNumbersFr from './articles/irrational-numbers-and-the-golden-ratio.fr.md?raw'
+import principalComponentsEn from './articles/principal-component-analysis.en.md?raw'
+import principalComponentsFr from './articles/principal-component-analysis.fr.md?raw'
 import { type Logo, fromImage } from './logos'
 
 export const Language = Schema.Literals(['fr', 'en'])
@@ -720,6 +722,22 @@ export type Article = Readonly<{
 // TODO: relire et personnaliser les articles, ajuster les dates.
 // Most recent first.
 export const ARTICLES: ReadonlyArray<Article> = [
+  {
+    slug: 'principal-component-analysis',
+    title: {
+      fr: 'L’ACP : moins de nombres, presque les mêmes données',
+      en: 'PCA: fewer numbers, almost the same data',
+    },
+    summary: {
+      fr: 'L’analyse en composantes principales, de la moyenne aux vecteurs propres : les rappels utiles, l’algorithme à la main, puis des manchots et des chiffres.',
+      en: 'Principal component analysis, from the mean to the eigenvectors: the basics it needs, the algorithm by hand, then penguins and handwritten digits.',
+    },
+    datePublished: '2026-12-27',
+    body: {
+      fr: principalComponentsFr,
+      en: principalComponentsEn,
+    },
+  },
   {
     slug: 'from-the-perceptron-to-xor',
     title: {

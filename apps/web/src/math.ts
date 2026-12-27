@@ -16,7 +16,7 @@
 // - `\left` … `\right` with `( ) [ ] | \{ \} \lfloor \rfloor \lceil \rceil
 //   \langle \rangle .`, which stretch to what they enclose;
 // - `\text{…}`, `\mathrm{…}`, `\mathbb{…}` (C, H, N, P, Q, R, Z);
-// - `\begin{cases}`, `\begin{aligned}`, with `&` and `\\`;
+// - `\begin{cases}`, `\begin{aligned}`, `\begin{pmatrix}`, with `&` and `\\`;
 // - spaces: `\,` `\:` `\;` `\!` `\ ` `~` `\quad` `\qquad`.
 //
 // A command or a character outside this list is an `Error` node, shown as
@@ -43,6 +43,8 @@ export type Delimiter =
   | 'ceil-close'
   | 'angle-open'
   | 'angle-close'
+
+type TableKind = 'cases' | 'aligned' | 'pmatrix'
 
 export type MathNodes = ReadonlyArray<MathNode>
 
@@ -99,10 +101,10 @@ export type MathNode =
       close: Option.Option<Delimiter>
       nodes: MathNodes
     }>
-  // `cases` and `aligned`: every row has `columns` cells.
+  // `cases`, `aligned` and `pmatrix`: every row has `columns` cells.
   | Readonly<{
       _tag: 'Table'
-      kind: 'cases' | 'aligned'
+      kind: TableKind
       columns: number
       rows: ReadonlyArray<ReadonlyArray<MathNodes>>
     }>
@@ -181,6 +183,8 @@ const SYMBOLS: Readonly<Record<string, SymbolEntry>> = {
   infty: ['∞', 'ord'],
   partial: ['∂', 'ord'],
   nabla: ['∇', 'ord'],
+  // The transpose of a matrix: `A^\top`.
+  top: ['⊤', 'ord'],
   forall: ['∀', 'ord'],
   exists: ['∃', 'ord'],
   emptyset: ['∅', 'ord'],
@@ -234,6 +238,8 @@ const SYMBOLS: Readonly<Record<string, SymbolEntry>> = {
   mid: ['∣', 'rel'],
   lvert: ['|', 'open'],
   rvert: ['|', 'close'],
+  lVert: ['‖', 'open'],
+  rVert: ['‖', 'close'],
   lfloor: ['⌊', 'open'],
   rfloor: ['⌋', 'close'],
   lceil: ['⌈', 'open'],
@@ -726,14 +732,26 @@ const parseFenced = (reader: Reader, style: Style): Atom => {
   }
 }
 
+// What stands on each side of a table.
+const TABLE_SIDES: Readonly<
+  Record<TableKind, readonly [open?: Delimiter, close?: Delimiter]>
+> = {
+  cases: ['brace-open'],
+  aligned: [],
+  pmatrix: ['paren-open', 'paren-close'],
+}
+
+const isTableKind = (name: string): name is TableKind =>
+  Object.hasOwn(TABLE_SIDES, name)
+
 const parseTable = (reader: Reader, style: Style): Atom => {
   const maybeKind = readBraced(reader)
   const kind = Option.getOrElse(maybeKind, () => '')
-  if (kind !== 'cases' && kind !== 'aligned') {
+  if (!isTableKind(kind)) {
     return errorAtom(`\\begin{${kind}}`)
   }
-  // The cells of `cases` are set as text; those of `aligned` keep the style.
-  const cellStyle = kind === 'cases' ? 'text' : style
+  // The cells of `aligned` keep the style; the others are set as text.
+  const cellStyle = kind === 'aligned' ? style : 'text'
   const rows: Array<Array<MathNodes>> = [[]]
   for (;;) {
     const atoms = parseRow(reader, cellStyle)
@@ -765,19 +783,20 @@ const parseTable = (reader: Reader, style: Style): Atom => {
     columns,
     rows: Array.map(filled, row => Array.pad(row, columns, [])),
   }
+  const [open, close] = TABLE_SIDES[kind]
   return {
     class: 'inner',
     nodes:
-      kind === 'cases'
-        ? [
+      open === undefined
+        ? [table]
+        : [
             {
               _tag: 'Fenced',
-              open: Option.some('brace-open'),
-              close: Option.none(),
+              open: Option.some(open),
+              close: Option.fromUndefinedOr(close),
               nodes: [table],
             },
-          ]
-        : [table],
+          ],
   }
 }
 
@@ -1112,7 +1131,7 @@ const tidy = (text: string): string =>
     .trim()
 
 // A product of letters and numbers reads as one thing: `2πn`, `n`, `3,14`.
-const isProduct = (text: string): boolean => /^[\p{L}\p{N}∞′.,]+$/u.test(text)
+const isProduct = (text: string): boolean => /^[\p{L}\p{N}∞⊤′.,]+$/u.test(text)
 
 // One letter, one number.
 const isSingle = (text: string): boolean =>

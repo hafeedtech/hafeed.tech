@@ -1,0 +1,9 @@
+{
+  "model_type": "pca",
+  "inputs": 64,
+  "components": 64,
+  "largest_pixel": 16,
+  "training_images": 1437,
+  "test_images": 360,
+  "standardized": false
+}

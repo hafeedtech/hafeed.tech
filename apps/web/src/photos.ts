@@ -126,6 +126,18 @@ const PUBLICATIONS_PHOTO = fromCommons({
 // One per article, in the order of ARTICLES (src/content.ts).
 const ARTICLE_PHOTOS: ReadonlyArray<Photo> = [
   fromCommons({
+    hashPath: '5/5d',
+    fileName:
+      'Site_Fran%C3%A7ois_Mitterrand_Biblioth%C3%A8que_Nationale_France_-_Paris_XIII_%28FR75%29_-_2026-08-18_-_2.jpg',
+    width: 1920,
+    place: {
+      fr: 'Le jardin de la BnF François-Mitterrand',
+      en: 'The garden of the BnF François-Mitterrand library',
+    },
+    author: 'Chabe01',
+    license: 'CC BY-SA 4.0',
+  }),
+  fromCommons({
     hashPath: '6/69',
     fileName:
       'Biblioth%C3%A8que_de_l%27Arsenal%2C_Paris_salle_de_recherches_bibliographiques_%282012%29.jpg',

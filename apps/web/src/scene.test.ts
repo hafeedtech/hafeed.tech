@@ -71,11 +71,16 @@ const withClass = (locator: Locator.Locator, name: string) =>
 const articleRow = (slug: string): number =>
   ARTICLES.findIndex(article => article.slug === slug) + 1
 
+// The name of its panel, in the language of the initial model.
+const titleOf = (slug: string): string =>
+  ARTICLES.find(article => article.slug === slug)!.title.fr
+
 const GENERATIVE_AI = 'generative-ai-without-the-hype'
 const DOMAIN_DRIVEN_DESIGN = 'domain-driven-design-from-sticky-notes-to-code'
 const RIEMANN_HYPOTHESIS = 'from-the-factorial-to-the-riemann-hypothesis'
 const IRRATIONAL_NUMBERS = 'irrational-numbers-and-the-golden-ratio'
 const PERCEPTRON_TO_XOR = 'from-the-perceptron-to-xor'
+const PRINCIPAL_COMPONENTS = 'principal-component-analysis'
 
 describe('view', () => {
   it.effect('shows a theme toggle', () =>
@@ -1058,6 +1063,42 @@ describe('formulas', () => {
   )
 })
 
+describe('matrices', () => {
+  it.effect('a matrix is a grid of cells between two parentheses', () =>
+    Effect.gen(function* () {
+      const s = yield* sceneOf({
+        ...initialModel,
+        position: {
+          column: ARTICLES_COLUMN,
+          row: articleRow(PRINCIPAL_COMPONENTS),
+        },
+      })
+      const covariance = Locator.and(
+        Locator.className('math'),
+        Locator.attr('aria-label', /^C = \(.*\) = \(10 4; 4 4\)$/),
+      )
+      const inFormula = (locator: Locator.Locator) =>
+        Locator.inside(covariance, locator)
+      articleMounted(s)
+        .expect(covariance)
+        .toHaveCount(1)
+        .expect(
+          inFormula(
+            Locator.and(
+              Locator.className('math-table'),
+              Locator.attr('data-kind', 'pmatrix'),
+            ),
+          ),
+        )
+        .toHaveCount(2)
+        .expect(inFormula(Locator.className('math-stretchy')))
+        .toHaveCount(4)
+        .expect(inFormula(Locator.className('math-error')))
+        .toHaveCount(0)
+    }),
+  )
+})
+
 describe('tables', () => {
   it.effect('a table names its columns and scrolls inside the page', () =>
     Effect.gen(function* () {
@@ -1068,16 +1109,25 @@ describe('tables', () => {
           row: articleRow(PERCEPTRON_TO_XOR),
         },
       })
-      const tables = Locator.and(
-        Locator.className('table-scroll'),
-        Locator.attr('data-code-scroll', ''),
+      // Every article is in the page: these are the tables of this one.
+      const inArticle = (locator: Locator.Locator) =>
+        Locator.inside(section(titleOf(PERCEPTRON_TO_XOR)), locator)
+      const tables = inArticle(
+        Locator.and(
+          Locator.className('table-scroll'),
+          Locator.attr('data-code-scroll', ''),
+        ),
       )
       articleMounted(s)
         .expect(tables)
         .toHaveCount(2)
         .expect(Locator.inside(tables, role('columnheader', { name: 'XOR' })))
         .toHaveCount(1)
-        .expect(Locator.and(Locator.tag('th'), Locator.attr('scope', 'col')))
+        .expect(
+          inArticle(
+            Locator.and(Locator.tag('th'), Locator.attr('scope', 'col')),
+          ),
+        )
         .toHaveCount(7)
         // The truth table (4 lines) and the times (4 lines), under a header.
         .expect(Locator.inside(tables, role('row')))

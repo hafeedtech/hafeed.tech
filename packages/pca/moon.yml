@@ -1,0 +1,35 @@
+# The code of the article on PCA: https://moonrepo.dev/docs/config/project
+# Python, run by uv. It is not a dependency of `web`: the build of the site
+# neither runs it nor needs uv.
+language: 'python'
+layer: 'library'
+
+project:
+  title: 'pca'
+  description: 'Principal component analysis, by hand and with NumPy, on grades, penguins and digits.'
+
+fileGroups:
+  sources:
+    - 'src/**/*'
+    - 'tests/**/*'
+    - 'models/**/*'
+    - 'space/**/*'
+    - 'pyproject.toml'
+    - 'uv.lock'
+
+tasks:
+  test:
+    command: 'uv run pytest'
+    inputs:
+      - '@group(sources)'
+
+  # The page of the demo against the Python code: needs node, not uv.
+  test-space:
+    command: 'node --test tests/space.test.mjs'
+    inputs:
+      - '@group(sources)'
+
+  lint:
+    script: 'uv run ruff check && uv run ruff format --check'
+    inputs:
+      - '@group(sources)'

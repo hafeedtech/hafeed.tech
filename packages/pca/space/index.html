@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PCA: fewer numbers, almost the same data</title>
+    <meta
+      name="description"
+      content="Principal component analysis in your browser: turn an axis to find the longest one, then rebuild handwritten digits from a few numbers."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230a0a0a'/%3E%3Cpath d='M5 23L27 9' stroke='white' stroke-width='2.5'/%3E%3Cg fill='white'%3E%3Ccircle cx='9' cy='17' r='2.5'/%3E%3Ccircle cx='15' cy='20' r='2.5'/%3E%3Ccircle cx='18' cy='11' r='2.5'/%3E%3Ccircle cx='24' cy='14' r='2.5'/%3E%3C/g%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Fewer numbers, almost the same data</h1>
+        <p>
+          Principal component analysis (PCA) looks for the directions along
+          which data vary most, and keeps only those. Find one by hand, then see
+          what is left of a handwritten digit.
+        </p>
+      </header>
+
+      <section class="split" aria-labelledby="axis-title">
+        <div>
+          <h2 id="axis-title">Find the longest axis</h2>
+          <p>
+            Five students, two grades each. To keep one number per student, we
+            drop each point onto an axis. Turn it: the further apart the
+            shadows, the more it tells about the students.
+          </p>
+          <div class="controls">
+            <label for="angle">Angle</label>
+            <input
+              id="angle"
+              type="range"
+              min="0"
+              max="179"
+              step="1"
+              value="100"
+            />
+            <button type="button" id="best">Longest axis</button>
+          </div>
+          <p class="readout" id="axis-readout"></p>
+          <figure class="curve-figure">
+            <figcaption>Variance of the shadows, by angle</figcaption>
+            <div class="curve-frame" id="curve">
+              <svg
+                viewBox="0 0 180 14"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              ></svg>
+            </div>
+          </figure>
+        </div>
+        <figure>
+          <svg class="cloud" id="cloud" viewBox="0 0 400 400" role="img"></svg>
+          <figcaption>
+            <ul class="legend">
+              <li><i class="key dot"></i>a student</li>
+              <li><i class="key ring"></i>their shadow on the axis</li>
+              <li><i class="key dashed"></i>what the axis loses</li>
+            </ul>
+          </figcaption>
+        </figure>
+      </section>
+
+      <section aria-labelledby="digit-title">
+        <h2 id="digit-title">Rebuild a digit</h2>
+        <p>
+          An image of 8 by 8 pixels is 64 numbers. The model learned its axes
+          from 1437 images; the 360 shown here are others. Choose how many axes
+          to keep.
+        </p>
+        <div class="controls">
+          <label for="size">Numbers kept</label>
+          <input
+            id="size"
+            type="range"
+            min="0"
+            max="64"
+            step="1"
+            value="16"
+            disabled
+          />
+          <button type="button" id="previous" disabled>Previous</button>
+          <button type="button" id="next" disabled>Next</button>
+          <button type="button" id="random" disabled>Random digit</button>
+        </div>
+        <div class="pictures" id="pictures" hidden>
+          <figure>
+            <svg
+              class="picture"
+              id="original"
+              viewBox="0 0 8 8"
+              role="img"
+            ></svg>
+            <figcaption>The image: 64 numbers</figcaption>
+          </figure>
+          <figure>
+            <svg
+              class="picture"
+              id="rebuilt"
+              viewBox="0 0 8 8"
+              role="img"
+            ></svg>
+            <figcaption id="rebuilt-caption"></figcaption>
+          </figure>
+        </div>
+        <p class="readout" id="digit-readout">Loading the model…</p>
+
+        <div id="axes-block" hidden>
+          <h3>What the first axes look like</h3>
+          <p class="hint">
+            An axis is an image too: it adds ink to the pixels that have some
+            here, removes it from the blank ones, and leaves the grey ones
+            alone. A negative number does the opposite. The digit is the average
+            image, plus each axis times the number written under it.
+          </p>
+          <ul class="axes" id="axes"></ul>
+        </div>
+      </section>
+
+      <section aria-labelledby="map-title" id="map-block" hidden>
+        <h2 id="map-title">The map of the digits</h2>
+        <p>
+          Each of the 360 images, placed by its first two numbers. The model was
+          never told which digit is which, yet some of them gather. Click one to
+          rebuild it.
+        </p>
+        <figure>
+          <svg class="map" id="map" viewBox="0 0 640 480" role="img"></svg>
+          <figcaption class="hint">
+            Two numbers hold only 28% of the variance: that is why the groups
+            overlap. The boxed digit is the one above; the buttons Previous and
+            Next move it from the keyboard.
+          </figcaption>
+        </figure>
+      </section>
+
+      <footer>
+        <p>
+          Every formula is explained in
+          <a
+            href="https://hafeed.tech/writing/principal-component-analysis/"
+            target="_blank"
+            rel="noopener"
+            >Principal component analysis<span class="sr-only">
+              (opens in a new tab)</span
+            ></a
+          >.
+          <a
+            href="https://huggingface.co/hafeedtech/pca-digits"
+            target="_blank"
+            rel="noopener"
+            >The model<span class="sr-only"> (opens in a new tab)</span></a
+          >.
+          <a
+            href="https://github.com/hafeedtech/hafeed.tech/tree/main/packages/pca"
+            target="_blank"
+            rel="noopener"
+            >The code<span class="sr-only"> (opens in a new tab)</span></a
+          >. The images come from
+          <a
+            href="https://doi.org/10.24432/C50P49"
+            target="_blank"
+            rel="noopener"
+            >Optical Recognition of Handwritten Digits<span class="sr-only">
+              (opens in a new tab)</span
+            ></a
+          >, by E. Alpaydin and C. Kaynak (CC BY 4.0). Everything runs in this
+          page.
+        </p>
+      </footer>
+      <p class="sr-only" role="status" id="status"></p>
+    </main>
+  </body>
+</html>

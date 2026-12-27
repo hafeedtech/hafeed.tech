@@ -1982,7 +1982,7 @@ body {
     line-height: 1;
   }
 
-  /* `cases` and `aligned`: rows of cells on a grid. */
+  /* `cases`, `aligned` and `pmatrix`: rows of cells on a grid. */
   .math-table {
     display: inline-grid;
     grid-template-columns: repeat(var(--math-columns), auto);
@@ -2004,6 +2004,12 @@ body {
 
   .math-table[data-kind='aligned'] > [data-side='start'] {
     padding-left: 0.3em;
+  }
+
+  .math-table[data-kind='pmatrix'] {
+    gap: 0.3em 0.9em;
+    margin-inline: 0.15em;
+    justify-items: center;
   }
 
   /* What the reader of formulas did not understand. A test keeps it out of
