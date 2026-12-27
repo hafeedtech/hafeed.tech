@@ -57,23 +57,25 @@ $$
 
 This **density** does not give the probability of a value, but that of an interval: it is the area under the curve between its two ends. The total area is 1. Suppose that the mathematics grades follow this distribution, and let us estimate $\mu$ by the mean, 12, and $\sigma^2$ by the variance, 10:
 
-```plot title="The mean and the standard deviation on a Gaussian" alt="A bell-shaped curve, with the mathematics grade across, from 2 to 22, and the density upwards. Its top, at about 0.126, is above the mean, 12, marked by a vertical line. A tinted band goes from 8.8 to 15.2, which is one standard deviation of 3.2 on each side of the mean, and holds 68% of the area. A dashed horizontal line, from the mean to the edge of the band, marks that standard deviation. On the axis, five full dots mark the grades of the students: 8, 10, 12, 14 and 16. Three are in the band."
+```plot title="The mean and the standard deviation on a Gaussian" alt="A bell-shaped curve, with the mathematics grade across, from 2 to 22, and the density upwards. Its top, at about 0.126, is above the mean, 12, marked by a vertical line. Two horizontal double arrows start from the mean and reach the curve, one on the left, at 8.8, the other on the right, at 15.2: each measures one standard deviation, 3.2. Between these two values, the area under the curve is tinted; it is 68% of the total area. On the axis, five full dots mark the grades of the students: 8, 10, 12, 14 and 16. Three are in the tinted part."
 size: 640 360
 x: 2 22 | mathematics grade
 y: 0 0.15 | density
-xticks: 4 8 12 16 20
+xticks: 4 8.838=8.8 12 15.162=15.2 20
 yticks: 0 0.05 0.1
-band: 8.838 15.162
+area: exp(-(x - 12)^2 / 20) / sqrt(20 * pi) | 8.838 15.162
 vline dotted: 12
 curve: exp(-(x - 12)^2 / 20) / sqrt(20 * pi)
-line dashed: (12, 0.0765) (15.162, 0.0765)
+span: (8.838, 0.0765) (12, 0.0765)
+span: (12, 0.0765) (15.162, 0.0765)
 dots: (8, 0) (10, 0) (12, 0) (14, 0) (16, 0)
 label middle: (12, 0.137) mean: 12
+label end: (8.3, 0.0765) std. dev.: 3.2
 label: (15.7, 0.0765) std. dev.: 3.2
-label middle: (12, 0.03) 68%
+label middle: (12, 0.03) 68% of the area
 ```
 
-The curve is the assumed mechanism, the five dots are the sample. The expected value is the centre of the bell. The standard deviation goes from the centre to the inflection point, where the curve stops bending downwards and starts to bend upwards. On a Gaussian, about 68% of the values are less than one standard deviation away from the centre, and 95% less than two.
+The curve is the assumed mechanism, the five dots are the sample. The expected value is the centre of the bell. The standard deviation goes from the centre to the inflection point, where the curve stops bending downwards and starts to bend upwards: it is the length of each arrow. The tinted area is the probability of being less than one standard deviation away from the centre, which here means a grade between 8.8 and 15.2. It is about 68% on any Gaussian, and 95% within two standard deviations.
 
 The variance sets the width. As the area remains equal to 1, a wider bell is also a lower one:
 

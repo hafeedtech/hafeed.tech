@@ -1280,6 +1280,25 @@ describe('plots', () => {
     }),
   )
 
+  it.effect('an area and a double arrow are drawn on the Gaussian', () =>
+    Effect.gen(function* () {
+      const s = yield* sceneOf({
+        ...initialModel,
+        position: {
+          column: ARTICLES_COLUMN,
+          row: articleRow(PRINCIPAL_COMPONENTS),
+        },
+      })
+      articleMounted(s)
+        .expect(Locator.className('plot-under'))
+        .toHaveCount(1)
+        .expect(Locator.className('plot-span'))
+        .toHaveCount(2)
+        .expect(Locator.className('plot-span-heads'))
+        .toHaveCount(2)
+    }),
+  )
+
   it.effect(
     'the critical strip is a band, the critical line a dashed line',
     () =>

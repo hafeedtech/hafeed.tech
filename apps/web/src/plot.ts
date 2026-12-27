@@ -23,7 +23,12 @@
 //   vline: 0.5                     a line across the plot (also `dashed`
 //                                  or `dotted`)
 //   hline: 1
-//   band: 0 1                      a tinted band between two values of x
+//   band: 0 1                      a tinted band between two values of x, as
+//                                  high as the plot
+//   area: exp(-x^2) | 0 1          the tinted area between a curve and the x
+//                                  axis: a probability under a density
+//   span: (0, 1) (2, 1)            a distance: a double arrow between two
+//                                  points
 //   label: (2.5, 12) Γ(x)          words, starting at a point
 //   label end: (1, 3) pôle         … ending at it, or `middle`
 //
@@ -342,8 +347,11 @@ export type Plot = Readonly<{
   grid: string
   axes: string
   bands: ReadonlyArray<Readonly<{ x: number; width: number }>>
+  areas: ReadonlyArray<string>
   rules: ReadonlyArray<Readonly<{ path: string; stroke: PlotStroke }>>
   curves: ReadonlyArray<Readonly<{ path: string; stroke: PlotStroke }>>
+  // The line of a double arrow, up to the base of its two heads.
+  spans: ReadonlyArray<Readonly<{ path: string; heads: string }>>
   // Placed over the SVG, in percent of its width and height.
   dots: ReadonlyArray<Readonly<{ left: number; top: number; isOpen: boolean }>>
   labels: ReadonlyArray<
@@ -670,6 +678,63 @@ const stepsPath = (
   return commands.join('')
 }
 
+// The area between a curve and the x axis, cut at the edges of the plot.
+// Nothing when the curve has no value somewhere: an area with a hole would
+// say something wrong. A pole or a jump between two samples is not looked
+// for, as it is for a curve: an area is for a continuous function.
+const areaPath = (
+  evaluate: Evaluate,
+  domain: Range,
+  yRange: Range,
+  scale: Scale,
+): Option.Option<string> => {
+  const samples = SAMPLES / 4
+  const at = (x: number, y: number): string =>
+    `${round(scale.x(x))} ${round(scale.y(Math.min(Math.max(y, yRange.min), yRange.max)))}`
+  const curve = Array.makeBy(samples + 1, index => {
+    const x = domain.min + ((domain.max - domain.min) * index) / samples
+    return { x, y: evaluate(x) }
+  })
+  return Array.every(curve, ({ y }) => Number.isFinite(y))
+    ? Option.some(
+        `M${[
+          at(domain.min, 0),
+          ...Array.map(curve, ({ x, y }) => at(x, y)),
+          at(domain.max, 0),
+        ].join('L')}Z`,
+      )
+    : Option.none()
+}
+
+const HEAD_LENGTH = 12
+const HEAD_HALF_WIDTH = 5
+
+// A distance between two points: its tips are at the points.
+const spanBetween = (
+  from: readonly [number, number],
+  to: readonly [number, number],
+  scale: Scale,
+): Option.Option<Plot['spans'][number]> => {
+  const x = scale.x(from[0])
+  const y = scale.y(from[1])
+  const dx = scale.x(to[0]) - x
+  const dy = scale.y(to[1]) - y
+  // Rounded the same way by every engine, unlike `Math.hypot`.
+  const length = Math.sqrt(dx * dx + dy * dy)
+  if (length <= 2 * HEAD_LENGTH) {
+    return Option.none()
+  }
+  const ux = dx / length
+  const uy = dy / length
+  const at = (along: number, aside: number): string =>
+    `${round(x + ux * along - uy * aside)} ${round(y + uy * along + ux * aside)}`
+  const end = length - HEAD_LENGTH
+  return Option.some({
+    path: `M${at(HEAD_LENGTH, 0)}L${at(end, 0)}`,
+    heads: `M${at(0, 0)}L${at(HEAD_LENGTH, -HEAD_HALF_WIDTH)}L${at(HEAD_LENGTH, HEAD_HALF_WIDTH)}ZM${at(length, 0)}L${at(end, HEAD_HALF_WIDTH)}L${at(end, -HEAD_HALF_WIDTH)}Z`,
+  })
+}
+
 const strokeOf = (modifier: string): PlotStroke =>
   modifier === 'dashed' || modifier === 'dotted' ? modifier : 'plain'
 
@@ -776,6 +841,8 @@ export const parsePlot = (lines: ReadonlyArray<string>): Plot => {
   const hasYAxis = xRange.min <= 0 && xRange.max >= 0
 
   const bands: Array<{ x: number; width: number }> = []
+  const areas: Array<string> = []
+  const spans: Array<Plot['spans'][number]> = []
   const rules: Array<{ path: string; stroke: PlotStroke }> = []
   const curves: Array<{ path: string; stroke: PlotStroke }> = []
   const dots: Array<{ left: number; top: number; isOpen: boolean }> = []
@@ -813,7 +880,8 @@ export const parsePlot = (lines: ReadonlyArray<string>): Plot => {
         )
         return
       case 'curve':
-      case 'steps': {
+      case 'steps':
+      case 'area': {
         const [from = xRange.min, to = xRange.max, ...others] = numbers(range)
         const isWhole = range === ''
         const isPart =
@@ -832,6 +900,18 @@ export const parsePlot = (lines: ReadonlyArray<string>): Plot => {
             errors.push(line)
           },
           onSome: evaluate => {
+            if (name === 'area') {
+              Option.match(areaPath(evaluate, domain, yRange, scale), {
+                onNone: () => {
+                  errors.push(line)
+                },
+                onSome: path => {
+                  areas.push(path)
+                  shape.push(`${name} ${body} ${range}`)
+                },
+              })
+              return
+            }
             curves.push({
               path:
                 name === 'curve'
@@ -859,6 +939,26 @@ export const parsePlot = (lines: ReadonlyArray<string>): Plot => {
           stroke: strokeOf(modifier),
         })
         shape.push(`${name} ${modifier} ${found.join(' ')}`)
+        return
+      }
+      case 'span': {
+        const [from, to, ...others] = points(rest)
+        const maybeSpan =
+          from !== undefined &&
+          to !== undefined &&
+          others.length === 0 &&
+          rest.replace(POINT, '').trim() === ''
+            ? spanBetween(from, to, scale)
+            : Option.none()
+        Option.match(maybeSpan, {
+          onNone: () => {
+            errors.push(line)
+          },
+          onSome: span => {
+            spans.push(span)
+            shape.push(`${name} ${from} ${to}`)
+          },
+        })
         return
       }
       case 'dots': {
@@ -933,8 +1033,10 @@ export const parsePlot = (lines: ReadonlyArray<string>): Plot => {
     ].join(''),
     axes: `${hasXAxis ? horizontal(0) : ''}${hasYAxis ? vertical(0) : ''}`,
     bands,
+    areas,
     rules,
     curves,
+    spans,
     dots,
     labels,
     xTicks: Array.map(xTicks, tick => ({
