@@ -1,0 +1,82 @@
+[
+  {
+    "image": "/og/index.png",
+    "section": "Hafid HAFIDI",
+    "title": "Direction technique, architecture & conception de produits numériques"
+  },
+  {
+    "image": "/og/expertise.png",
+    "section": "Expertise",
+    "title": "Un seul interlocuteur, de la stratégie à la mise en ligne."
+  },
+  {
+    "image": "/og/expertise/leadership.png",
+    "section": "Expertise",
+    "title": "Direction technique"
+  },
+  {
+    "image": "/og/expertise/architecture.png",
+    "section": "Expertise",
+    "title": "Architecture & cloud"
+  },
+  {
+    "image": "/og/expertise/product.png",
+    "section": "Expertise",
+    "title": "Conception & développement produit"
+  },
+  {
+    "image": "/og/expertise/ai.png",
+    "section": "Expertise",
+    "title": "Intelligence artificielle"
+  },
+  {
+    "image": "/og/technologies.png",
+    "section": "Technologies",
+    "title": "Des outils éprouvés, choisis pour durer."
+  },
+  {
+    "image": "/og/clients.png",
+    "section": "Références",
+    "title": "Ils me font confiance."
+  },
+  {
+    "image": "/og/writing.png",
+    "section": "Articles",
+    "title": "Articles & réflexions."
+  },
+  {
+    "image": "/og/writing/principal-component-analysis.png",
+    "section": "Articles",
+    "title": "L’ACP : moins de nombres, presque les mêmes données"
+  },
+  {
+    "image": "/og/writing/from-the-perceptron-to-xor.png",
+    "section": "Articles",
+    "title": "Du perceptron à XOR : un réseau de neurones en neuf paramètres"
+  },
+  {
+    "image": "/og/writing/irrational-numbers-and-the-golden-ratio.png",
+    "section": "Articles",
+    "title": "Les nombres irrationnels et le nombre d’or"
+  },
+  {
+    "image": "/og/writing/from-the-factorial-to-the-riemann-hypothesis.png",
+    "section": "Articles",
+    "title": "De la factorielle à l’hypothèse de Riemann"
+  },
+  {
+    "image": "/og/writing/domain-driven-design-from-sticky-notes-to-code.png",
+    "section": "Articles",
+    "title": "Domain-Driven Design, du post-it au code"
+  },
+  {
+    "image": "/og/writing/generative-ai-without-the-hype.png",
+    "section": "Articles",
+    "title": "L’IA générative en entreprise, sans le battage"
+  },
+  {
+    "image": "/og/contact.png",
+    "section": "Contact",
+    "title": "Parlons de votre projet."
+  }
+]

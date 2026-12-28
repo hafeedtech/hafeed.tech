@@ -4,10 +4,11 @@ import { HtmlLocator, ssr } from 'effect/ui/html/testing'
 import { TestHost } from 'effect/ui/testing'
 
 // @vitest-environment happy-dom
-import { assert, layer } from '@effect/vitest'
+import { assert, describe, it, layer } from '@effect/vitest'
 
+import { ARTICLES } from './content'
 import { App } from './main'
-import { AppRoute } from './route'
+import { ALL_PATHS, AppRoute } from './route'
 
 // What src/entry.ts gives the app, with the Router in memory: the whole app
 // rendered as the prerender does, then hydrated in a fresh document.
@@ -59,18 +60,53 @@ layer(AppAt('/'), { buildPerTest: true })('App', it => {
       )
     }),
   )
+})
 
-  // iOS draws ↔ ↕ ↖ ↗ ↘ ↙ ↩ ↪ as colour emoji, whatever the font: arrows
-  // are SVG icons (`arrowIcon`). Every panel is in the page, articles and
-  // their diagrams included, so one render covers the whole site.
-  it.effect('no arrow that iOS draws as an emoji', () =>
+describe('every page', () => {
+  // The articles whose body a page holds, by slug.
+  const bodiesOf = (page: ParentNode): ReadonlyArray<string | null> =>
+    [...page.querySelectorAll('[data-reading]')]
+      .filter(panel => panel.querySelector('.prose') !== null)
+      .map(panel => panel.getAttribute('data-reading'))
+
+  const parsed = (html: string): Document =>
+    new DOMParser().parseFromString(html, 'text/html')
+
+  // A page that carried every article would be a near copy of all the others
+  // for a search engine. `ssr` also checks that each one hydrates.
+  it.effect.each(ALL_PATHS)('%s carries no article but its own', path =>
     Effect.gen(function* () {
       const result = yield* ssr(App, Router.props(AppRoute))
+      const own = ARTICLES.filter(
+        article => path === `/writing/${article.slug}`,
+      ).map(article => article.slug)
+      const page = parsed(result.html)
+      assert.deepStrictEqual(bodiesOf(page), own)
+      assert.deepStrictEqual(bodiesOf(result.container), own)
+      // The others keep their title.
+      assert.strictEqual(
+        page.querySelectorAll('[data-reading] h1').length,
+        ARTICLES.length,
+      )
+    }).pipe(Effect.provide(AppAt(path))),
+  )
+
+  // iOS draws ↔ ↕ ↖ ↗ ↘ ↙ ↩ ↪ as colour emoji, whatever the font: arrows
+  // are SVG icons (`arrowIcon`). An article is only in its own page, so all
+  // of them are read, in French, then in English once hydrated.
+  it.effect('no arrow that iOS draws as an emoji', () =>
+    Effect.gen(function* () {
       const emojiArrow = /[\u2194-\u2199\u21A9\u21AA]/
-      assert.include(result.html, 'diagram-connector')
-      assert.include(result.html, 'new-tab-mark')
-      assert.notMatch(result.html, emojiArrow)
-      assert.notMatch(result.container.innerHTML, emojiArrow)
+      const pages = yield* Effect.forEach(ALL_PATHS, path =>
+        ssr(App, Router.props(AppRoute)).pipe(
+          Effect.map(result => result.html + result.container.innerHTML),
+          Effect.provide(AppAt(path)),
+        ),
+      )
+      const site = pages.join('')
+      assert.include(site, 'diagram-connector')
+      assert.include(site, 'new-tab-mark')
+      assert.notMatch(site, emojiArrow)
     }),
   )
 })

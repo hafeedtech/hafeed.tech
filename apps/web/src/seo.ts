@@ -30,6 +30,7 @@ import {
   rolePosition,
 } from './grid'
 import { ALL_POSITIONS, pageName, pagePath } from './markdown'
+import { OG_IMAGE_HEIGHT, OG_IMAGE_WIDTH, ogCard, ogImageAlt } from './ogImage'
 import { ALL_PATHS, SITE_ORIGIN, positionToPath } from './route'
 
 const DESCRIPTION_MAX_LENGTH = 160
@@ -136,6 +137,9 @@ const WEBSITE_ID = `${SITE_ORIGIN}/#website`
 
 const pageUrl = (position: Position): string =>
   absolute(positionToPath(position))
+
+const imageUrl = (position: Position): string =>
+  absolute(ogCard(position).image)
 
 const roleServiceId = (role: Role): string =>
   `${absolute(positionToPath(EXPERTISE_POSITION))}/${role.id}#service`
@@ -277,6 +281,13 @@ const webPage = (position: Position, title: string): JsonLd => ({
   isPartOf: { '@id': WEBSITE_ID },
   about: { '@id': position.column === 0 ? PERSON_ID : SERVICE_ID },
   author: { '@id': PERSON_ID },
+  primaryImageOfPage: {
+    '@type': 'ImageObject',
+    url: imageUrl(position),
+    width: OG_IMAGE_WIDTH,
+    height: OG_IMAGE_HEIGHT,
+    caption: ogImageAlt(ogCard(position)),
+  },
   ...pageExtras(position),
 })
 
@@ -289,6 +300,7 @@ const blogPosting = (article: Article, position: Position): JsonLd => ({
   headline: localize('fr', article.title),
   description: localize('fr', article.summary),
   url: pageUrl(position),
+  image: imageUrl(position),
   mainEntityOfPage: { '@id': `${pageUrl(position)}#webpage` },
   datePublished: article.datePublished,
   dateModified: article.datePublished,
@@ -354,8 +366,25 @@ const twitterHandleMeta = (): ReadonlyArray<string> =>
     }),
   )
 
+const imageMeta = (position: Position): ReadonlyArray<string> => {
+  const url = imageUrl(position)
+  const alt = ogImageAlt(ogCard(position))
+  return [
+    meta('property', 'og:image', url),
+    meta('property', 'og:image:type', 'image/png'),
+    meta('property', 'og:image:width', `${OG_IMAGE_WIDTH}`),
+    meta('property', 'og:image:height', `${OG_IMAGE_HEIGHT}`),
+    meta('property', 'og:image:alt', alt),
+    meta('name', 'twitter:card', 'summary_large_image'),
+    meta('name', 'twitter:image', url),
+    meta('name', 'twitter:image:alt', alt),
+  ]
+}
+
 export const pageHead = (position: Position, title: string): string =>
   [
+    // Search engines may show the image of the page large.
+    meta('name', 'robots', 'max-image-preview:large'),
     meta('name', 'description', pageDescription(position, 'fr')),
     meta(
       'property',
@@ -374,7 +403,7 @@ export const pageHead = (position: Position, title: string): string =>
     meta('property', 'og:locale:alternate', 'en_GB'),
     meta('property', 'og:title', title),
     meta('property', 'og:description', pageDescription(position, 'fr')),
-    meta('name', 'twitter:card', 'summary'),
+    ...imageMeta(position),
     ...twitterHandleMeta(),
     `<link rel="alternate" type="text/markdown" href="${escapeAttribute(pagePath(position))}">`,
     jsonLdScript(structuredData(position, title)),

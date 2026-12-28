@@ -100,6 +100,10 @@ export const Model = Schema.Struct({
   brandTypingCount: Schema.Number,
   // Share of the open article already scrolled through, 0 to 100.
   readingProgress: Schema.Number,
+  // The articles left since the page was opened, by slug. An article is only
+  // rendered in full while it is open, then for the rest of the visit: it
+  // must not go blank as it slides out (`isArticleShown`, src/view.ts).
+  visitedArticles: Schema.Array(Schema.String),
   // Logo carousels stopped by the visitor (WCAG 2.2.2 Pause, Stop, Hide).
   isCarouselPaused: Schema.Boolean,
   // The card behind the name on the home panel. Any move away closes it.
@@ -122,6 +126,7 @@ export const initialModel: Model = {
   maybeTerminal: Option.none(),
   brandTypingCount: 0,
   readingProgress: 0,
+  visitedArticles: [],
   isCarouselPaused: false,
   isNameCardOpen: false,
   maybeCopyFeedback: Option.none(),
@@ -217,11 +222,13 @@ export const ScrollActivePanel = Command.make(
 
 // Reads where the reader stands in an article, e.g. when coming back to one
 // already started.
+// Once its body is in the page: without it the panel fits the screen, and an
+// article just opened would show as finished.
 export const MeasureReadingProgress = Command.make(
   'MeasureReadingProgress',
   { args: { slug: Schema.String } },
   ({ slug }) =>
-    Effect.sync(() =>
+    Effect.map(nextFrame, () =>
       Message.CompletedMeasureReadingProgress({
         progress: Option.match(
           Option.fromNullishOr(
@@ -477,17 +484,35 @@ const readingCommands = (position: Position) =>
     onSome: article => [MeasureReadingProgress.make({ slug: article.slug })],
   })
 
+const withArticleLeft = (
+  position: Position,
+  visited: ReadonlyArray<string>,
+): ReadonlyArray<string> =>
+  Option.match(articleAt(position), {
+    onNone: () => visited,
+    onSome: ({ slug }) =>
+      visited.includes(slug) ? visited : [...visited, slug],
+  })
+
+// The only place where the position changes, whatever asks for it: the
+// article left stays in the page, and what belonged to the panel left goes.
+const placeAt = (position: Position, page: Page = 'Grid') =>
+  AppDef.update($ =>
+    $.evolve({
+      page,
+      position,
+      visitedArticles: visited => withArticleLeft($.model.position, visited),
+      maybeSelectedLogo: Option.none(),
+      isNameCardOpen: false,
+      readingProgress: 0,
+    }),
+  )
+
 // A move to `position`: the URL follows, focus stays in the page, and an
 // article measures how far it was already read.
 const moveTo = (position: Position) =>
   AppDef.update($ =>
-    $.evolve({
-      page: 'Grid',
-      position,
-      maybeSelectedLogo: Option.none(),
-      isNameCardOpen: false,
-      readingProgress: 0,
-    }).run(
+    $.combine(placeAt(position)).run(
       replaceUrl(positionToRoute(position)),
       FocusActivePanel.make(),
       ...readingCommands(position),
@@ -509,15 +534,7 @@ const navigateToward = (direction: Direction) =>
       : $.combine(navigateTo(move($.model.position, direction))),
   )
 
-const showNotFound = AppDef.update($ =>
-  $.evolve({
-    page: 'NotFound',
-    position: HOME,
-    maybeSelectedLogo: Option.none(),
-    isNameCardOpen: false,
-    readingProgress: 0,
-  }),
-)
+const showNotFound = placeAt(HOME, 'NotFound')
 
 const isLogoOverlayOpen = (model: Model): boolean =>
   Option.isSome(model.maybeSelectedLogo)
@@ -706,18 +723,14 @@ export const AppNoDeps = AppDef.make({
               const target = move($.model.position, direction)
               return isSamePosition(target, $.model.position)
                 ? $.model
-                : $.evolve({
-                    position: target,
-                    maybeSelectedLogo: Option.none(),
-                    isNameCardOpen: false,
-                    wheelGate: 'CoolingDown',
-                    readingProgress: 0,
-                  }).run(
-                    replaceUrl(positionToRoute(target)),
-                    WaitForWheelCooldown.make(),
-                    FocusActivePanel.make(),
-                    ...readingCommands(target),
-                  )
+                : $.combine(placeAt(target))
+                    .evolve({ wheelGate: 'CoolingDown' })
+                    .run(
+                      replaceUrl(positionToRoute(target)),
+                      WaitForWheelCooldown.make(),
+                      FocusActivePanel.make(),
+                      ...readingCommands(target),
+                    )
             },
           }),
 
@@ -850,13 +863,7 @@ export const AppNoDeps = AppDef.make({
         onSome: position =>
           $.model.page === 'Grid' && isSamePosition(position, $.model.position)
             ? $.model
-            : $.evolve({
-                page: 'Grid',
-                position,
-                maybeSelectedLogo: Option.none(),
-                isNameCardOpen: false,
-                readingProgress: 0,
-              }).run(...readingCommands(position)),
+            : $.combine(placeAt(position)).run(...readingCommands(position)),
       }),
 
     // `#terminal` typed in the address bar of an open page.
@@ -900,9 +907,9 @@ export const AppNoDeps = AppDef.make({
       return Option.match(legacyHashToPosition(hash), {
         onNone: () => $.combine(withPreferences),
         onSome: position =>
-          $.combine(withPreferences)
-            .evolve({ position })
-            .run(replaceUrl(positionToRoute(position))),
+          $.combine(withPreferences, placeAt(position)).run(
+            replaceUrl(positionToRoute(position)),
+          ),
       })
     },
   },

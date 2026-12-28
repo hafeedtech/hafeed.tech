@@ -1390,6 +1390,7 @@ const articlePanel = (
   language: Language,
   article: Article,
   index: number,
+  isBodyShown: boolean,
   banner: Input,
   maybeCopyFeedback: Option.Option<CopyFeedback>,
   h: H,
@@ -1403,19 +1404,21 @@ const articlePanel = (
     panelTitle(localize(language, article.title), h),
     banner,
     lead(localize(language, article.summary), h),
-    h.div
-      .class('prose mt-10')
-      .children(
-        Array.map(articleBlocks(article, language), (block, blockIndex) =>
-          blockView(
-            language,
-            codeBlockId(article, blockIndex),
-            block,
-            maybeCopyFeedback,
-            h,
-          ),
-        ),
-      ),
+    isBodyShown
+      ? h.div
+          .class('prose mt-10')
+          .children(
+            Array.map(articleBlocks(article, language), (block, blockIndex) =>
+              blockView(
+                language,
+                codeBlockId(article, blockIndex),
+                block,
+                maybeCopyFeedback,
+                h,
+              ),
+            ),
+          )
+      : null,
     h.div.class('rule mt-12 flex flex-wrap items-center gap-3 pt-6').children(
       panelLink(WRITING_POSITION, h)
         .class('btn btn-ghost')
@@ -1643,6 +1646,7 @@ const panelContent = (
   audienceMeasurement: AudienceMeasurement,
   sectionId: SectionId,
   row: number,
+  isArticleShown: boolean,
   articleBanner: Input,
   h: H,
 ): Content =>
@@ -1670,6 +1674,7 @@ const panelContent = (
               language,
               article,
               row - 1,
+              isArticleShown,
               articleBanner,
               maybeCopyFeedback,
               h,
@@ -1746,6 +1751,14 @@ const panelView = (
     model.position.column === column && model.position.row === row
   const maybeArticle = articleAt({ column, row })
   const isReading = Option.isSome(maybeArticle)
+  // The body of an article is only in the page once it has been opened. All
+  // of them in every page would make the pages of the site near copies of one
+  // another for a search engine, and up to six times heavier.
+  const isArticleShown =
+    isActive ||
+    Option.exists(maybeArticle, ({ slug }) =>
+      model.visitedArticles.includes(slug),
+    )
   const maybeFigure = (layout: FigureLayout): Input =>
     Option.match(photoFor(column, row), {
       onNone: () => null,
@@ -1797,6 +1810,7 @@ const panelView = (
                 model.audienceMeasurement,
                 sectionId,
                 row,
+                isArticleShown,
                 isReading ? maybeFigure('Banner') : null,
                 h,
               ),
