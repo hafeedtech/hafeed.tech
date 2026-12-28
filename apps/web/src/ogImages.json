@@ -45,6 +45,11 @@
     "title": "Articles & réflexions."
   },
   {
+    "image": "/og/writing/model-quantization-from-fp32-to-gguf.png",
+    "section": "Articles",
+    "title": "La quantization des modèles, de FP32 à GGUF"
+  },
+  {
     "image": "/og/writing/principal-component-analysis.png",
     "section": "Articles",
     "title": "L’ACP : moins de nombres, presque les mêmes données"
