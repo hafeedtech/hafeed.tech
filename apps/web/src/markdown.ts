@@ -93,7 +93,8 @@ const contactLinks = (language: Language): ReadonlyArray<string> => [
   `- ${localize(language, UI.sourceCode)} : <${SOURCE_CODE_URL}>`,
 ]
 
-const pageTitle = (position: Position, language: Language): string =>
+// The title at the head of a page, its h1.
+export const pageTitle = (position: Position, language: Language): string =>
   Match.value(position.column).pipe(
     Match.when(0, () => IDENTITY.domain),
     Match.when(EXPERTISE_COLUMN, () =>

@@ -1,5 +1,5 @@
 import { Effect, Option } from 'effect'
-import { Component } from 'effect/ui'
+import { Component, Router } from 'effect/ui'
 import { HtmlCommand } from 'effect/ui/html'
 import { HtmlLocator, HtmlScene } from 'effect/ui/html/testing'
 import { Popover, PopoverEvents } from 'effect/ui/kit'
@@ -19,7 +19,9 @@ import {
 import {
   App,
   CopyCode,
+  FocusActivePanel,
   FocusMainContent,
+  MeasureReadingProgress,
   Message,
   type Model,
   RestoreLogoFocus,
@@ -518,6 +520,39 @@ describe('view', () => {
         // The last article has no next one.
         .expect(role('link', { name: /^Article suivant/ }))
         .toBeAbsent()
+    }),
+  )
+
+  it.effect('the body of an article comes with it, and stays once left', () =>
+    Effect.gen(function* () {
+      const bodyOf = (slug: string) =>
+        Locator.inside(
+          Locator.attr('data-reading', slug),
+          Locator.className('prose'),
+        )
+      const s = yield* sceneOf({
+        ...initialModel,
+        position: { column: ARTICLES_COLUMN, row: articleRow(GENERATIVE_AI) },
+      })
+      articleMounted(s)
+        .expect(bodyOf(GENERATIVE_AI))
+        .toExist()
+        .expect(bodyOf(DOMAIN_DRIVEN_DESIGN))
+        .toBeAbsent()
+        .click(role('link', { name: /^Article précédent/ }))
+        .resolve(Router.Replace, 'navigated')
+        .resolve(FocusActivePanel, Component.noop)
+        .resolve(
+          MeasureReadingProgress,
+          Message.CompletedMeasureReadingProgress({ progress: 0 }),
+        )
+        // In full as it slides in, and the other does not go blank.
+        .expect(bodyOf(DOMAIN_DRIVEN_DESIGN))
+        .toExist()
+        .expect(bodyOf(GENERATIVE_AI))
+        .toExist()
+        .expect(Locator.className('prose'))
+        .toHaveCount(2)
     }),
   )
 

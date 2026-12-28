@@ -58,6 +58,10 @@ tasks:
       - 'vitest.config.ts'
       # The articles quote them, and a test compares the two.
       - '/packages/*/src/*/*.py'
+      # The images shared for the pages.
+      - 'public/og/**/*'
+      # How the host serves the pages, compared with their addresses.
+      - '/wrangler.jsonc'
 
   # effect-tsgo patches oxlint in node_modules so that it runs the Effect rules.
   lint:

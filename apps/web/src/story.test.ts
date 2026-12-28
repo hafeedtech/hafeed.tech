@@ -5,6 +5,7 @@ import { Story } from 'effect/ui/testing'
 
 import { describe, expect, it, test } from '@effect/vitest'
 
+import wranglerConfig from '../../../wrangler.jsonc?raw'
 import { type Block, type Inline, parseArticle } from './articleMarkdown'
 import {
   articleMarkdown,
@@ -37,6 +38,7 @@ import {
   isInFlow,
   linearIndex,
   move,
+  rolePosition,
 } from './grid'
 import {
   App,
@@ -60,6 +62,7 @@ import {
   initialModel,
 } from './main'
 import {
+  ALL_POSITIONS,
   llmsTxt,
   markdownFiles,
   markdownPathForUrl,
@@ -100,7 +103,7 @@ import {
   resolvePath,
   runCommand,
 } from './terminal'
-import { documentTitle } from './view'
+import { canonicalUrl, documentTitle } from './view'
 
 const riemannArticle = ARTICLES.find(
   article => article.slug === 'from-the-factorial-to-the-riemann-hypothesis',
@@ -968,6 +971,76 @@ describe('seo', () => {
     )
     expect(head).toContain('href="/clients.md"')
     expect(head).toContain('application/ld+json')
+  })
+
+  // The host serves <path>/index.html at one address and redirects the other
+  // to it: the one it serves has to be the one the site declares.
+  test('the host serves the pages at the addresses the site declares', () => {
+    expect(wranglerConfig).toMatch(
+      /^\s*"html_handling": "drop-trailing-slash",$/m,
+    )
+    Array.forEach(ALL_POSITIONS, position => {
+      const path = positionToPath(position)
+      const canonical = canonicalUrl({ ...initialModel, position })
+      expect(canonical).toEqual(Option.some(`https://hafeed.tech${path}`))
+      expect(path === '/' || !path.endsWith('/'), path).toBe(true)
+    })
+  })
+
+  // Shared on a network or listed by a search engine, each page shows its own
+  // image, in French like the page served (src/ogImage.ts).
+  test('the page head carries the image of the page and its description', () => {
+    const image = 'https://hafeed.tech/og/expertise/leadership.png'
+    const alt = 'hafeed.tech — Expertise — Direction technique'
+    const head = pageHead(rolePosition(0), 'Titre')
+    Array.forEach(
+      [
+        `<meta property="og:image" content="${image}">`,
+        '<meta property="og:image:type" content="image/png">',
+        '<meta property="og:image:width" content="1200">',
+        '<meta property="og:image:height" content="630">',
+        `<meta property="og:image:alt" content="${alt}">`,
+        '<meta name="twitter:card" content="summary_large_image">',
+        `<meta name="twitter:image" content="${image}">`,
+        `<meta name="twitter:image:alt" content="${alt}">`,
+        '<meta name="robots" content="max-image-preview:large">',
+      ],
+      tag => {
+        expect(head).toContain(tag)
+      },
+    )
+    const images = Array.map(
+      ALL_POSITIONS,
+      position =>
+        /property="og:image" content="([^"]+)"/.exec(
+          pageHead(position, 'Titre'),
+        )?.[1],
+    )
+    expect(new Set(images).size).toBe(ALL_PATHS.length)
+  })
+
+  test('structured data gives the image to the page and to its article', () => {
+    const nodes = (
+      position: Position,
+    ): ReadonlyArray<Readonly<Record<string, unknown>>> =>
+      JSON.parse(JSON.stringify(structuredData(position, 'Titre')))['@graph']
+    const nodeOf = (position: Position, type: string) =>
+      nodes(position).find(node => node['@type'] === type)
+    const article: Position = { column: ARTICLES_COLUMN, row: 1 }
+    const image = `https://hafeed.tech/og/writing/${ARTICLES[0]!.slug}.png`
+    expect(nodeOf(article, 'BlogPosting')?.['image']).toBe(image)
+    expect(nodeOf(article, 'WebPage')?.['primaryImageOfPage']).toEqual({
+      '@type': 'ImageObject',
+      url: image,
+      width: 1200,
+      height: 630,
+      caption: `hafeed.tech — Articles — ${ARTICLES[0]!.title.fr}`,
+    })
+    expect(
+      nodeOf(CONTACT_POSITION, 'ContactPage')?.['primaryImageOfPage'],
+    ).toMatchObject({ url: 'https://hafeed.tech/og/contact.png' })
+    // The card is no portrait.
+    expect(nodeOf(article, 'Person')).not.toHaveProperty('image')
   })
 
   test('sitemap lists every page and robots welcomes AI crawlers', () => {
@@ -1949,6 +2022,73 @@ describe('code blocks', () => {
   )
 })
 
+// The body of an article is in the page while it is open, then for the rest
+// of the visit: whatever moves away from it, it must not go blank as it
+// slides out, and coming back finds it where it was left.
+describe('the articles visited', () => {
+  const opened = at(ARTICLES_COLUMN, 2)
+  const slug = ARTICLES[1]!.slug
+  const legacyHash = (hash: string) =>
+    Message.LoadedBrowserState({
+      hash,
+      language: 'fr',
+      themePreference: 'System',
+      isAudienceMeasurementRefused: false,
+    })
+
+  it.effect.each([
+    ['a key', opened, Message.PressedKey({ key: 'ArrowRight' })],
+    ['an arrow', opened, Message.ClickedArrow({ direction: 'Down' })],
+    ['the wheel', opened, Message.Wheeled({ deltaX: 0, deltaY: 80 })],
+    ['a link', opened, Message.ClickedLink({ route: urlToRoute('/writing') })],
+    ['the brand', opened, Message.ClickedBrand()],
+    [
+      'back and forward',
+      opened,
+      Message.ChangedRoute({ route: urlToRoute('/contact') }),
+    ],
+    [
+      'an unknown address',
+      opened,
+      Message.ChangedRoute({ route: urlToRoute('/nope') }),
+    ],
+    ['a legacy hash', opened, legacyHash('#/5/0')],
+    [
+      'the terminal',
+      {
+        ...opened,
+        maybeTerminal: Option.some({ ...openSession('fr'), input: 'open /' }),
+      },
+      Message.PressedTerminalKey({ key: 'Enter', ctrlKey: false }),
+    ],
+  ] as const)('%s leaves an article in the page', ([, model, message]) =>
+    Effect.sync(() => {
+      // `start`: what the move runs besides is checked elsewhere.
+      const s = Story.start(App, { route: AppRoute.Home() })
+        .given(model)
+        .send(message)
+      expect(s.model.position).not.toEqual(model.position)
+      expect(s.model.visitedArticles).toEqual([slug])
+    }),
+  )
+
+  it.effect('an article visited twice is kept once', () =>
+    Effect.gen(function* () {
+      const s = yield* storyOf({ ...opened, visitedArticles: [slug] })
+      s.send(Message.PressedKey({ key: 'ArrowRight' })).pipe(moved)
+      expect(s.model.visitedArticles).toEqual([slug])
+    }),
+  )
+
+  it.effect('a panel that is not an article leaves nothing', () =>
+    Effect.gen(function* () {
+      const s = yield* storyOf(at(ARTICLES_COLUMN, 0))
+      s.send(Message.PressedKey({ key: 'ArrowRight' })).pipe(moved)
+      expect(s.model.visitedArticles).toEqual([])
+    }),
+  )
+})
+
 describe('reading progress', () => {
   it.effect('scrolling an article updates the reading progress', () =>
     Effect.gen(function* () {
@@ -1980,6 +2120,30 @@ describe('reading progress', () => {
           Message.CompletedMeasureReadingProgress({ progress: 25 }),
         )
       expect(s.model.readingProgress).toBe(25)
+    }),
+  )
+
+  // The command starts before the body of the article is in the page: without
+  // it the panel fits the screen, and the article would show as finished.
+  it.effect('an article is measured once its body is there', () =>
+    Effect.gen(function* () {
+      const panel = document.createElement('div')
+      panel.setAttribute('data-reading', 'an-article')
+      let scrollHeight = 600
+      Object.defineProperties(panel, {
+        clientHeight: { value: 600 },
+        scrollHeight: { get: () => scrollHeight },
+      })
+      document.body.append(panel)
+      requestAnimationFrame(() => {
+        scrollHeight = 6000
+      })
+      const message = yield* MeasureReadingProgress.make({ slug: 'an-article' })
+        .effect
+      panel.remove()
+      expect(message).toEqual(
+        Message.CompletedMeasureReadingProgress({ progress: 0 }),
+      )
     }),
   )
 

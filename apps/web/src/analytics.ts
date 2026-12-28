@@ -57,8 +57,8 @@ export type LandingView = {
 // may use nothing but its two arguments.
 export const pinLanding = (view: LandingView, name: string): BeforeSend => {
   // The address of a page as the tracker counts it: the #hash is no page, and
-  // the host serves an inner page with a trailing slash that the Router
-  // removes.
+  // neither is a trailing slash, which the Router removes. The host redirects
+  // it away (wrangler.jsonc), but another host may serve it.
   const pageOf = (href: string): string => {
     const url = new URL(href)
     url.hash = ''

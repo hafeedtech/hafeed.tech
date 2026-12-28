@@ -129,9 +129,9 @@ describe('pinLanding', () => {
     expect(beforeSend('event', next)).toBe(next)
   })
 
-  test('an inner page keeps its campaign across the trailing-slash redirect', () => {
-    // The host answers /expertise?… with a redirect to /expertise/?…, which
-    // the Router rewrites to /expertise, without the parameters.
+  test('an inner page keeps its campaign when it is served with a trailing slash', () => {
+    // On a host that serves /expertise/?… as it is, the Router rewrites it to
+    // /expertise, without the parameters.
     const { moveTo, beforeSend } = opened(
       'https://hafeed.tech/expertise/?utm_source=post',
       EXPERTISE_TITLE,
