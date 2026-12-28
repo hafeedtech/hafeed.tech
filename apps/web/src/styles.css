@@ -2169,7 +2169,9 @@ body {
     bottom: 100%;
     left: 0;
     padding-bottom: 0.6rem;
-    transform: translateX(-50%);
+    /* Centred on the axis, but kept inside the left padding of
+       .plot-frame: a long name would leave the screen of a phone. */
+    transform: translateX(max(-50%, -2.25rem));
   }
 
   /* A dot keeps its size, with a ring of the page's colour around it so

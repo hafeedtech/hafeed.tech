@@ -197,12 +197,12 @@ So the digit in the name is a minimum: with the scales and the mix, `Q4_K_M` cos
 
 ## What do you really lose?
 
-The loss is often measured with **perplexity**: how surprised the model is by a real text. The lower, the better. Here is how much it rises compared with FP16, on the first LLaMA 7B model:
+The loss is often measured with **perplexity**: how surprised the model is by a real text. The lower, the better. Here is how much it rises compared with FP16, on the first LLaMA 7B model. The lower a point, the closer the model has stayed to the original:
 
-```plot title="Quality holds, then drops below Q4" alt="A curve that falls fast, then flattens. On the horizontal axis, the file size as a percentage of the FP16 file; on the vertical axis, the rise in perplexity as a percentage. Q2_K, at 21% of the size, loses 14.7%. Q3_K_M, at 24%, loses 4.1%. Q4_K_M, at 29%, loses 0.9%. Q5_K_M, at 34%, loses 0.2%. Q6_K, at 40%, and Q8_0, at 52%, lose less than 0.1%."
+```plot title="The loss is tiny down to Q4, then soars at Q3 and Q2" alt="A curve that falls fast, then flattens. On the horizontal axis, the file size as a percentage of the FP16 file; on the vertical axis, the rise in perplexity as a percentage. The lower a point, the better the model. Q2_K, at 21% of the size: +14.7%. Q3_K_M, at 24%: +4.1%. Q4_K_M, at 29%: +0.9%. Q5_K_M, at 34%: +0.2%. Q6_K, at 40%, and Q8_0, at 52%: less than 0.1%."
 size: 640 400
 x: 16 58 | size, as % of the FP16 file
-y: -3 17 | rise (%)
+y: -3 17 | rise in perplexity (%)
 xticks: 20 30 40 50
 yticks: 0 5 10 15
 line: (20.5, 14.73) (23.5, 4.13) (29.2, 0.91) (34.2, 0.24) (39.6, 0.07) (51.5, 0.01)
@@ -215,7 +215,7 @@ label middle: (40.4, 1.4) Q6_K
 label middle: (51.5, 1.4) Q8_0
 ```
 
-The shape of this curve is the thing to remember. From FP16 down to Q5, the size is divided by three and almost nothing is lost. At Q4, the loss starts to be measurable. Below that, it soars.
+Read this curve from right to left, from the largest file to the smallest. Down to `Q5_K_M`, three times smaller than FP16, almost nothing is lost: perplexity rises by less than 0.3%. At `Q4_K_M`, the rise stays under 1%. After that, it soars: 4% at `Q3_K_M`, almost 15% at `Q2_K`.
 
 These figures date from 2023 and from a single model: the shape is general, the values are not. Perplexity is also an average, which can hide a drop on a specific task, such as code, arithmetic or a less common language. The only test that counts is yours.
 
