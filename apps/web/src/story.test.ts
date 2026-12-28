@@ -121,6 +121,10 @@ const pcaArticle = ARTICLES.find(
   article => article.slug === 'principal-component-analysis',
 )!
 
+const quantizationArticle = ARTICLES.find(
+  article => article.slug === 'model-quantization-from-fp32-to-gguf',
+)!
+
 // The Python packages the articles quote, by path in the repository.
 const PYTHON_SOURCES = new Map(
   Object.entries(
@@ -287,6 +291,7 @@ describe('grid', () => {
       '/technologies',
       '/clients',
       '/writing',
+      '/writing/model-quantization-from-fp32-to-gguf',
       '/writing/principal-component-analysis',
       '/writing/from-the-perceptron-to-xor',
       '/writing/irrational-numbers-and-the-golden-ratio',
@@ -1705,6 +1710,138 @@ describe('articles', () => {
         expect(pcaArticle.summary[language]).toContain(summary)
       },
     )
+  })
+
+  // The parser reads no code inside bold, italics or a link: the backquotes
+  // would show on the page.
+  test('no article shows a backquote', () => {
+    Array.forEach(ARTICLES, article =>
+      Array.forEach(['fr', 'en'] as const, language => {
+        const inlines = Array.flatMap(
+          parseArticle(article.body[language]),
+          block =>
+            block._tag === 'Paragraph' ||
+            block._tag === 'Quote' ||
+            block._tag === 'Heading'
+              ? block.inlines
+              : block._tag === 'List'
+                ? block.items.flat()
+                : block._tag === 'Table'
+                  ? [block.header, ...block.rows].flat(2)
+                  : [],
+        )
+        expect(
+          inlines.map(inline => inline.text).filter(text => text.includes('`')),
+          `${article.slug} (${language})`,
+        ).toEqual([])
+      }),
+    )
+  })
+
+  // The article is there for its vocabulary: a word that disappears is a word
+  // the reader came for.
+  test('the article on quantization explains its vocabulary', () => {
+    Array.forEach(['fr', 'en'] as const, language => {
+      const body = quantizationArticle.body[language]
+      Array.forEach(
+        [
+          'FP32',
+          'FP16',
+          'BF16',
+          'INT8',
+          'INT4',
+          'FP8',
+          'NF4',
+          'MXFP4',
+          'PTQ',
+          'QAT',
+          'GPTQ',
+          'AWQ',
+          'GGUF',
+          'GGML',
+          'safetensors',
+          'Q4_0',
+          'Q4_K_M',
+          'Q8_0',
+          'IQ',
+          'imatrix',
+          'QLoRA',
+        ],
+        word => expect(body, `${word} (${language})`).toContain(word),
+      )
+    })
+  })
+
+  // Its numbers are computed again from what the article says of them.
+  test('the numbers of the article on quantization are right', () => {
+    const cellText = (inlines: ReadonlyArray<Inline>) =>
+      Array.map(inlines, inline => inline.text).join('')
+    const toNumber = (text: string) =>
+      Number(
+        text
+          .replace(',', '.')
+          .replace('\u2212', '-')
+          .replace(/[^\d.-]/g, ''),
+      )
+    // Llama 3.1 8B, from the sizes of its layers (config.json).
+    const [hidden, layers, vocabulary, keyValue, feedForward] = [
+      4096, 32, 128256, 1024, 14336,
+    ]
+    const weights =
+      2 * vocabulary * hidden +
+      layers *
+        (2 * hidden * hidden +
+          2 * hidden * keyValue +
+          3 * hidden * feedForward +
+          2 * hidden) +
+      hidden
+
+    Array.forEach(['fr', 'en'] as const, language => {
+      const tables = Array.flatMap(
+        parseArticle(quantizationArticle.body[language]),
+        block =>
+          block._tag === 'Table'
+            ? [
+                {
+                  header: Array.map(block.header, cellText),
+                  rows: Array.map(block.rows, Array.map(cellText)),
+                },
+              ]
+            : [],
+      )
+
+      // Rows of: name, bits per weight, size in GB.
+      const sizes = tables.filter(({ header }) =>
+        /^(Taille|Size)/.test(header[2] ?? ''),
+      )
+      expect(sizes, language).toHaveLength(2)
+      sizes
+        .flatMap(({ rows }) => rows)
+        .forEach(([name, bits, size]) => {
+          expect(
+            Math.abs((weights * toNumber(bits!)) / 8e9 - toNumber(size!)),
+            `${name} (${language})`,
+          ).toBeLessThan(0.06)
+        })
+
+      // Rows of: weight, weight over the scale, integer, weight read back,
+      // error.
+      const example = tables.find(({ header }) =>
+        /^(Entier|Integer)/.test(header[2] ?? ''),
+      )!
+      expect(example.rows, language).toHaveLength(8)
+      const largest = Math.max(
+        ...example.rows.map(([weight]) => Math.abs(toNumber(weight!))),
+      )
+      const scale = largest / 7
+      example.rows.forEach(cells => {
+        const [weight, ratio, integer, back, error] = cells.map(toNumber)
+        expect(ratio, cells[0]).toBeCloseTo(weight! / scale, 6)
+        expect(integer, cells[0]).toBeCloseTo(Math.round(weight! / scale), 6)
+        expect(back, cells[0]).toBeCloseTo(integer! * scale, 6)
+        expect(error, cells[0]).toBeCloseTo(Math.abs(back! - weight!), 6)
+      })
+    })
   })
 
   // The code that is published is the code that was run and tested.

@@ -10,6 +10,8 @@ import generativeAiEn from './articles/generative-ai-without-the-hype.en.md?raw'
 import generativeAiFr from './articles/generative-ai-without-the-hype.fr.md?raw'
 import irrationalNumbersEn from './articles/irrational-numbers-and-the-golden-ratio.en.md?raw'
 import irrationalNumbersFr from './articles/irrational-numbers-and-the-golden-ratio.fr.md?raw'
+import quantizationEn from './articles/model-quantization-from-fp32-to-gguf.en.md?raw'
+import quantizationFr from './articles/model-quantization-from-fp32-to-gguf.fr.md?raw'
 import principalComponentsEn from './articles/principal-component-analysis.en.md?raw'
 import principalComponentsFr from './articles/principal-component-analysis.fr.md?raw'
 import { type Logo, fromImage } from './logos'
@@ -722,6 +724,22 @@ export type Article = Readonly<{
 // TODO: relire et personnaliser les articles, ajuster les dates.
 // Most recent first.
 export const ARTICLES: ReadonlyArray<Article> = [
+  {
+    slug: 'model-quantization-from-fp32-to-gguf',
+    title: {
+      fr: 'La quantization des modèles, de FP32 à GGUF',
+      en: 'Model quantization, from FP32 to GGUF',
+    },
+    summary: {
+      fr: 'FP32, BF16, INT4, GPTQ, GGUF, Q4_K_M : le vocabulaire de la quantization expliqué simplement, avec un exemple à la main et un lexique.',
+      en: 'FP32, BF16, INT4, GPTQ, GGUF, Q4_K_M: the vocabulary of quantization explained simply, with an example by hand and a glossary.',
+    },
+    datePublished: '2026-12-28',
+    body: {
+      fr: quantizationFr,
+      en: quantizationEn,
+    },
+  },
   {
     slug: 'principal-component-analysis',
     title: {

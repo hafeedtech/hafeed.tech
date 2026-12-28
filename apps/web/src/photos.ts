@@ -126,6 +126,17 @@ const PUBLICATIONS_PHOTO = fromCommons({
 // One per article, in the order of ARTICLES (src/content.ts).
 const ARTICLE_PHOTOS: ReadonlyArray<Photo> = [
   fromCommons({
+    hashPath: 'd/d7',
+    fileName: 'Biblioth%C3%A8que_Assembl%C3%A9e_nationale.jpg',
+    width: 1920,
+    place: {
+      fr: 'Bibliothèque de l’Assemblée nationale',
+      en: 'Library of the National Assembly',
+    },
+    author: 'ZeusUpsistos',
+    license: 'CC BY-SA 4.0',
+  }),
+  fromCommons({
     hashPath: '5/5d',
     fileName:
       'Site_Fran%C3%A7ois_Mitterrand_Biblioth%C3%A8que_Nationale_France_-_Paris_XIII_%28FR75%29_-_2026-08-18_-_2.jpg',

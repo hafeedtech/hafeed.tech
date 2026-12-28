@@ -1,5 +1,6 @@
 import { describe, expect, test } from '@effect/vitest'
 
+import { ARTICLES } from './content'
 import { ARTICLES_COLUMN, CONTACT_POSITION, HOME, rolePosition } from './grid'
 import { ALL_POSITIONS } from './markdown'
 import { OG_IMAGE_HEIGHT, OG_IMAGE_WIDTH, ogCard } from './ogImage'
@@ -36,7 +37,7 @@ describe('the sharing images', () => {
       section: 'Contact',
       title: 'Parlons de votre projet.',
     })
-    expect(ogCard({ column: ARTICLES_COLUMN, row: 6 })).toEqual({
+    expect(ogCard({ column: ARTICLES_COLUMN, row: ARTICLES.length })).toEqual({
       image: '/og/writing/generative-ai-without-the-hype.png',
       section: 'Articles',
       title: 'L’IA générative en entreprise, sans le battage',
