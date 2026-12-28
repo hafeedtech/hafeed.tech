@@ -197,12 +197,12 @@ Le chiffre du nom est donc un minimum : avec les échelles et le mélange, `Q4_
 
 ## Que perd-on vraiment ?
 
-On mesure souvent la perte avec la **perplexité** : à quel point le modèle est surpris par un vrai texte. Plus elle est basse, mieux c'est. Voici de combien elle monte par rapport au FP16, sur le premier modèle LLaMA 7B :
+On mesure souvent la perte avec la **perplexité** : à quel point le modèle est surpris par un vrai texte. Plus elle est basse, mieux c'est. Voici de combien elle monte par rapport au FP16, sur le premier modèle LLaMA 7B. Plus un point est bas, plus le modèle est resté proche de l'original :
 
-```plot title="La qualité tient bon, puis décroche sous Q4" alt="Une courbe qui descend vite puis s'aplatit. En abscisse, la taille du fichier en pourcentage du fichier FP16 ; en ordonnée, la hausse de la perplexité en pourcentage. Q2_K, à 21 % de la taille, perd 14,7 %. Q3_K_M, à 24 %, perd 4,1 %. Q4_K_M, à 29 %, perd 0,9 %. Q5_K_M, à 34 %, perd 0,2 %. Q6_K, à 40 %, et Q8_0, à 52 %, perdent moins de 0,1 %."
+```plot title="La perte est minime jusqu'à Q4, puis s'envole à Q3 et Q2" alt="Une courbe qui descend vite puis s'aplatit. En abscisse, la taille du fichier en pourcentage du fichier FP16 ; en ordonnée, la hausse de la perplexité en pourcentage. Plus un point est bas, meilleur est le modèle. Q2_K, à 21 % de la taille : +14,7 %. Q3_K_M, à 24 % : +4,1 %. Q4_K_M, à 29 % : +0,9 %. Q5_K_M, à 34 % : +0,2 %. Q6_K, à 40 %, et Q8_0, à 52 % : moins de 0,1 %."
 size: 640 400
 x: 16 58 | taille, en % du fichier FP16
-y: -3 17 | hausse (%)
+y: -3 17 | hausse de la perplexité (%)
 xticks: 20 30 40 50
 yticks: 0 5 10 15
 line: (20.5, 14.73) (23.5, 4.13) (29.2, 0.91) (34.2, 0.24) (39.6, 0.07) (51.5, 0.01)
@@ -215,7 +215,7 @@ label middle: (40.4, 1.4) Q6_K
 label middle: (51.5, 1.4) Q8_0
 ```
 
-La forme de cette courbe est ce qu'il faut retenir. De FP16 à Q5, on divise la taille par trois et on ne perd presque rien. En Q4, la perte commence à se mesurer. En dessous, elle s'envole.
+Lisez cette courbe de droite à gauche, du plus gros fichier au plus petit. Jusqu'à `Q5_K_M`, trois fois plus petit que le FP16, on ne perd presque rien : la perplexité monte de moins de 0,3 %. À `Q4_K_M`, la hausse reste sous 1 %. C'est ensuite qu'elle s'envole : 4 % à `Q3_K_M`, près de 15 % à `Q2_K`.
 
 Ces chiffres datent de 2023 et d'un seul modèle : l'allure est générale, les valeurs non. La perplexité est aussi une moyenne, qui peut cacher une baisse sur une tâche précise, comme le code, le calcul ou une langue moins courante. Le seul test qui compte est le vôtre.
 
