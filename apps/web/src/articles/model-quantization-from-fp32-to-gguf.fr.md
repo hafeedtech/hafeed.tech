@@ -33,11 +33,40 @@ Diviser les bits par quatre divise la taille par quatre. Le modèle tient alors 
 
 ## FP32, FP16, BF16 : les nombres à virgule
 
-**FP** veut dire *floating point*, virgule flottante. C'est la notation scientifique, en binaire. Pour écrire $-1{,}5 \times 10^{3}$, il faut un signe, des chiffres et un exposant. Un nombre flottant range les trois côte à côte :
+**FP** veut dire *floating point*, virgule flottante. C'est la notation scientifique, en binaire. En décimal, on écrit $-1500 = -1{,}5 \times 10^{3}$ : un signe, des chiffres, et une puissance de 10. Un nombre flottant fait pareil, avec une puissance de 2 :
 
-- le **signe** : plus ou moins, un bit ;
-- l'**exposant** : l'ordre de grandeur. Plus il a de bits, plus on peut écrire de très grands et de très petits nombres ;
-- la **mantisse** : les chiffres. Plus elle a de bits, plus le nombre est précis.
+$$
+\text{nombre} = (-1)^{\text{signe}} \times \text{mantisse} \times 2^{\text{exposant}}
+$$
+
+Il range les trois côte à côte :
+
+- le **signe** : un bit. S'il vaut 0, $(-1)^0 = 1$ et le nombre est positif ; s'il vaut 1, $(-1)^1 = -1$ et il est négatif ;
+- l'**exposant** : la puissance à laquelle on élève 2, donc l'ordre de grandeur. Il devient négatif pour les petits nombres, comme 0,01. Plus il a de bits, plus on peut écrire de très grands et de très petits nombres ;
+- la **mantisse** : les chiffres du nombre. Plus elle a de bits, plus le nombre est précis.
+
+### La mantisse, et la place de la virgule
+
+La mantisse contient tous les chiffres, ceux d'avant la virgule comme ceux d'après. Mais la virgule y est toujours à la même place : juste après le premier 1. C'est l'exposant qui dit de combien de rangs la décaler pour retrouver le nombre. D'où le nom de virgule *flottante*.
+
+Prenons 6,5. En binaire, il s'écrit 110,1 : un 4, un 2, pas de 1, puis un demi. On ramène la virgule après le premier 1, deux rangs plus à gauche : la mantisse est 1,101 et l'exposant est 2. Après la virgule, les chiffres valent un demi, un quart, un huitième, et ainsi de suite :
+
+$$
+\begin{aligned}
+\text{mantisse} &= 1 + \frac{1}{2} + \frac{0}{4} + \frac{1}{8} = 1{,}625 \\
+6{,}5 &= (-1)^0 \times 1{,}625 \times 2^2
+\end{aligned}
+$$
+
+Avant la virgule, il y a donc toujours un 1. Inutile de le stocker : le fichier ne garde que les chiffres d'après, et ce sont eux que l'on compte dans les bits de mantisse. Une petite partie des combinaisons de bits échappe à cette règle : elle sert à écrire zéro, les nombres les plus proches de zéro, l'infini et le résultat d'un calcul impossible (NaN).
+
+### Pourquoi 2, et pas 10 ?
+
+Parce que les chiffres sont des bits. En décimal, décaler la virgule d'un rang multiplie ou divise par 10 ; en binaire, par 2. Pour additionner deux nombres, il faut d'abord les ramener au même exposant. Avec des puissances de 2, il suffit de décaler des bits, ce qu'une puce fait très vite. Avec des puissances de 10, il faudrait une vraie multiplication. Le 1 gratuit devant la virgule vient aussi de là : en binaire, un premier chiffre qui n'est pas 0 est forcément 1.
+
+Cela a un prix : 0,1 ne tombe pas juste. En binaire il s'écrit 0,000110011…, sans fin, comme un tiers s'écrit 0,333… en décimal. Il faut donc l'arrondir, même en FP32.
+
+### Ce qui change d'un format à l'autre
 
 Les formats ne diffèrent que par le partage de leurs bits :
 
@@ -64,6 +93,41 @@ Voici ce que deviennent deux nombres dans chaque format :
 FP16 est plus précis, BF16 va plus loin. Pour entraîner un modèle, mieux vaut un petit arrondi qu'un infini : c'est pourquoi beaucoup de modèles récents, dont Llama 3.1, sont publiés en BF16. C'est donc souvent BF16, et non FP32, le modèle « d'origine » que l'on va compresser.
 
 Il existe aussi un **FP8**, sur huit bits, en deux variantes dont le nom donne le partage : E4M3 (quatre bits d'exposant, trois de mantisse) et E5M2.
+
+### Entre deux valeurs, un trou
+
+Les nombres réels sont continus : entre deux d'entre eux, il y en a toujours d'autres. Les flottants, non. Seize bits ne donnent que 65 536 combinaisons, donc au plus 65 536 valeurs. Entre deux voisines, il n'y a rien.
+
+Et ces trous n'ont pas tous la même largeur. Imaginons un format minuscule, avec deux bits de mantisse. Elle ne peut valoir que 1 ; 1,25 ; 1,5 ou 1,75. Multiplions ces quatre valeurs par 1, puis par 2, puis par 4 : à chaque fois, elles s'écartent du double.
+
+```plot title="Avec deux bits de mantisse, l'écart double à chaque puissance de 2" alt="Une droite graduée de 1 à 8, avec un point par valeur possible. De 1 à 2, les points sont séparés de 0,25 : 1 ; 1,25 ; 1,5 ; 1,75. De 2 à 4, de 0,5 : 2 ; 2,5 ; 3 ; 3,5. De 4 à 8, de 1 : 4, 5, 6, 7, puis 8. Des traits verticaux en pointillé marquent les puissances de 2. Entre les points, il n'y a aucune valeur."
+size: 640 170
+x: 0.6 8.4
+y: -0.5 1
+xticks: 1 2 4 8
+yticks:
+hline: 0
+vline dotted: 1
+vline dotted: 2
+vline dotted: 4
+vline dotted: 8
+dots: (1, 0) (1.25, 0) (1.5, 0) (1.75, 0) (2, 0) (2.5, 0) (3, 0) (3.5, 0) (4, 0) (5, 0) (6, 0) (7, 0) (8, 0)
+label middle: (1.5, 0.55) 0,25
+label middle: (3, 0.55) écart 0,5
+label middle: (6, 0.55) écart 1
+```
+
+Les vrais formats font de même, avec plus de valeurs. FP16 a dix bits de mantisse : il compte 1 024 valeurs entre 1 et 2, 1 024 aussi entre 2 et 4, et encore 1 024 entre 4 et 8. L'écart double à chaque puissance de 2 :
+
+| De | À | Écart en FP16 | Écart en BF16 |
+| --- | --- | --- | --- |
+| 1 | 2 | 0,001 | 0,008 |
+| 1 024 | 2 048 | 1 | 8 |
+| 32 768 | 65 536 | 32 | 256 |
+
+Un nombre qui tombe dans un trou est arrondi à la valeur la plus proche. C'est ce qui est arrivé à 100 000 en BF16 : à cette hauteur, l'écart est de 512. Ses deux voisins sont 99 840 et 100 352, et le premier est le plus près.
+
+Pour un modèle, cela tombe bien : la plupart des poids sont proches de zéro, là où les valeurs sont les plus serrées. Écrire un poids en flottant, c'est donc déjà l'arrondir sur une grille, mais une grille irrégulière. La suite reprend l'idée avec une grille régulière, et beaucoup moins de valeurs.
 
 ## INT8 et INT4 : arrondir sur une grille
 
