@@ -1844,6 +1844,56 @@ describe('articles', () => {
     })
   })
 
+  // A value is a sign, a mantissa and a power of two, multiplied: the gap
+  // between two neighbours is the last bit of the mantissa, times that power.
+  test('the article on quantization shows where floating-point numbers have gaps', () => {
+    // A comma is decimal in French, and separates thousands in English.
+    const toNumber = (text: string, language: 'fr' | 'en') =>
+      Number(
+        text.replace(',', language === 'fr' ? '.' : '').replace(/[^\d.]/g, ''),
+      )
+    const cellText = (inlines: ReadonlyArray<Inline>) =>
+      Array.map(inlines, inline => inline.text).join('')
+
+    Array.forEach(['fr', 'en'] as const, language => {
+      const body = quantizationArticle.body[language]
+      expect(body, language).toMatch(
+        /\(-1\)\^\{\\text\{signe?\}\} \\times \\text\{(mantisse|mantissa)\} \\times 2\^\{\\text\{(exposant|exponent)\}\}/,
+      )
+
+      const blocks = parseArticle(body)
+      // Rows of: power of two, next power of two, gap in FP16, gap in BF16.
+      const gaps = blocks.flatMap(block =>
+        block._tag === 'Table' && /^(De|From)$/.test(cellText(block.header[0]!))
+          ? block.rows.map(row =>
+              row.map(cell => toNumber(cellText(cell), language)),
+            )
+          : [],
+      )
+      expect(gaps, language).toHaveLength(3)
+      gaps.forEach(([from, to, fp16, bf16]) => {
+        expect(to, `${from} (${language})`).toBe(from! * 2)
+        // Written with one significant digit when it is not whole.
+        expect(fp16).toBe(
+          Number((from! / 2 ** 10).toPrecision(fp16! < 1 ? 1 : 6)),
+        )
+        expect(bf16).toBe(
+          Number((from! / 2 ** 7).toPrecision(bf16! < 1 ? 1 : 6)),
+        )
+      })
+
+      // The tiny format of the figure: two bits of mantissa.
+      const dots = body.match(/^dots: \(1, 0\).*$/m)?.[0] ?? ''
+      const drawn = [...dots.matchAll(/\(([\d.]+), 0\)/g)].map(([, x]) =>
+        Number(x),
+      )
+      const values = [1, 2, 4].flatMap(power =>
+        [1, 1.25, 1.5, 1.75].map(mantissa => mantissa * power),
+      )
+      expect(drawn, language).toEqual([...values, 8])
+    })
+  })
+
   // The code that is published is the code that was run and tested.
   test.for([
     { name: 'XOR', article: xorArticle, atLeast: 8 },

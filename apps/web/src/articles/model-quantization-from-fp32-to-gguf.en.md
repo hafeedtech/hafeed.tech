@@ -33,11 +33,40 @@ Divide the bits by four and you divide the size by four. The model then fits in 
 
 ## FP32, FP16, BF16: numbers with a decimal point
 
-**FP** stands for *floating point*. It is scientific notation, in binary. To write $-1.5 \times 10^{3}$, you need a sign, some digits and an exponent. A floating-point number stores the three side by side:
+**FP** stands for *floating point*. It is scientific notation, in binary. In decimal, we write $-1500 = -1.5 \times 10^{3}$: a sign, some digits, and a power of 10. A floating-point number does the same, with a power of 2:
 
-- the **sign**: plus or minus, one bit;
-- the **exponent**: the order of magnitude. The more bits it has, the larger and the smaller the numbers you can write;
-- the **mantissa**: the digits. The more bits it has, the more precise the number.
+$$
+\text{number} = (-1)^{\text{sign}} \times \text{mantissa} \times 2^{\text{exponent}}
+$$
+
+It stores the three side by side:
+
+- the **sign**: one bit. If it is 0, $(-1)^0 = 1$ and the number is positive; if it is 1, $(-1)^1 = -1$ and it is negative;
+- the **exponent**: the power 2 is raised to, hence the order of magnitude. It turns negative for small numbers, like 0.01. The more bits it has, the larger and the smaller the numbers you can write;
+- the **mantissa**: the digits of the number. The more bits it has, the more precise the number.
+
+### The mantissa, and where the point goes
+
+The mantissa holds all the digits, those before the point as well as those after it. But the point is always in the same place: right after the first 1. The exponent says how many places to shift it to get the number back. Hence the name, *floating* point.
+
+Take 6.5. In binary, it is written 110.1: one 4, one 2, no 1, then one half. We bring the point back to just after the first 1, two places to the left: the mantissa is 1.101 and the exponent is 2. After the point, the digits are worth a half, a quarter, an eighth, and so on:
+
+$$
+\begin{aligned}
+\text{mantissa} &= 1 + \frac{1}{2} + \frac{0}{4} + \frac{1}{8} = 1.625 \\
+6.5 &= (-1)^0 \times 1.625 \times 2^2
+\end{aligned}
+$$
+
+So there is always a 1 before the point. No need to store it: the file keeps only the digits after it, and they are the ones counted as mantissa bits. A small share of the bit combinations escapes this rule: it is used to write zero, the numbers closest to zero, infinity, and the result of an impossible computation (NaN).
+
+### Why 2, and not 10?
+
+Because the digits are bits. In decimal, shifting the point by one place multiplies or divides by 10; in binary, by 2. To add two numbers, you first have to bring them to the same exponent. With powers of 2, shifting bits is enough, which a chip does very fast. With powers of 10, it would take a real multiplication. The free 1 before the point comes from there too: in binary, a first digit that is not 0 has to be 1.
+
+This has a price: 0.1 does not come out exactly. In binary it is written 0.000110011…, without end, as one third is written 0.333… in decimal. So it has to be rounded, even in FP32.
+
+### What changes from one format to another
 
 The formats differ only in how they share out their bits:
 
@@ -64,6 +93,41 @@ Here is what two numbers become in each format:
 FP16 is more precise, BF16 reaches further. When training a model, a small rounding is better than an infinity: that is why many recent models, Llama 3.1 included, are published in BF16. So the “original” model that gets compressed is often BF16, not FP32.
 
 There is also an **FP8**, on eight bits, in two variants whose names give the split: E4M3 (four bits of exponent, three of mantissa) and E5M2.
+
+### Between two values, a gap
+
+Real numbers are continuous: between any two of them, there are always others. Floating-point numbers are not. Sixteen bits give only 65,536 combinations, so at most 65,536 values. Between two neighbours, there is nothing.
+
+And these gaps are not all the same width. Imagine a tiny format, with two bits of mantissa. The mantissa can only be 1, 1.25, 1.5 or 1.75. Multiply these four values by 1, then by 2, then by 4: each time, they spread twice as far apart.
+
+```plot title="With two bits of mantissa, the gap doubles at each power of 2" alt="A number line from 1 to 8, with one dot per possible value. From 1 to 2, the dots are 0.25 apart: 1, 1.25, 1.5 and 1.75. From 2 to 4, 0.5 apart: 2, 2.5, 3 and 3.5. From 4 to 8, 1 apart: 4, 5, 6, 7, then 8. Dotted vertical lines mark the powers of 2. Between the dots, there is no value at all."
+size: 640 170
+x: 0.6 8.4
+y: -0.5 1
+xticks: 1 2 4 8
+yticks:
+hline: 0
+vline dotted: 1
+vline dotted: 2
+vline dotted: 4
+vline dotted: 8
+dots: (1, 0) (1.25, 0) (1.5, 0) (1.75, 0) (2, 0) (2.5, 0) (3, 0) (3.5, 0) (4, 0) (5, 0) (6, 0) (7, 0) (8, 0)
+label middle: (1.5, 0.55) 0.25
+label middle: (3, 0.55) gap 0.5
+label middle: (6, 0.55) gap 1
+```
+
+Real formats do the same, with more values. FP16 has ten bits of mantissa: it has 1,024 values between 1 and 2, 1,024 again between 2 and 4, and another 1,024 between 4 and 8. The gap doubles at each power of 2:
+
+| From | To | Gap in FP16 | Gap in BF16 |
+| --- | --- | --- | --- |
+| 1 | 2 | 0.001 | 0.008 |
+| 1,024 | 2,048 | 1 | 8 |
+| 32,768 | 65,536 | 32 | 256 |
+
+A number that falls into a gap is rounded to the nearest value. That is what happened to 100,000 in BF16: at that height, the gap is 512. Its two neighbours are 99,840 and 100,352, and the first is the closer one.
+
+For a model, this works out well: most of the weights are close to zero, where the values are the most tightly packed. Writing a weight as a floating-point number is therefore already rounding it to a grid, but an uneven one. What follows takes up the idea with an even grid, and far fewer values.
 
 ## INT8 and INT4: rounding to a grid
 
